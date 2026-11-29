@@ -1549,5 +1549,65 @@ class MetaRobustnessTest(_CheckFixture):
         self.assertIn('FAIL', [st for st, *_ in _chk.RESULT])
 
 
+class KnhanesTest(unittest.TestCase):
+    """KNHANES reading rules: places where a mistake still gives plausible numbers."""
+
+    def test_phq9_drops_not_applicable_and_unknown(self):
+        import knhanes
+        rows = [[0] * 9, [3] * 9, [0] * 8 + [9], [8] * 9]
+        d = pd.DataFrame(rows, columns=knhanes.PHQ_ITEMS)
+        s = knhanes.phq9(d)
+        self.assertEqual(s.iloc[0], 0)
+        self.assertEqual(s.iloc[1], 27)
+        self.assertTrue(s.iloc[2:].isna().all())     # 9 unknown and 8 not applicable are not scores
+
+    def test_decode_mixed_encodings(self):
+        import knhanes
+        self.assertEqual(knhanes.decode('수요일'.encode('utf-8')), '수요일')
+        self.assertEqual(knhanes.decode('수요일'.encode('cp949')), '수요일')
+        self.assertEqual(knhanes.decode(3.0), 3.0)
+
+    def test_smoke_codes(self):
+        import knhanes
+        s = knhanes.smoke([1, 2, 3, 8, 9])
+        self.assertEqual(s.iloc[:4].tolist(), [1.0, 1.0, 0.0, 0.0])
+        self.assertTrue(pd.isna(s.iloc[4]))
+
+    def test_kdris_values_match_source(self):
+        """Spot checks against the 2025 KDRI summary tables (pages xii–xx)."""
+        import knhanes
+        t = knhanes.kdris()
+        req = knhanes.requirement(t, 1, 25)
+        self.assertEqual(req.loc['N_VITC', 'target'], 100)
+        self.assertEqual(req.loc['N_CA', 'upper'], 3000)
+        self.assertEqual(req.loc['N_NA', 'upper'], 2300)        # CDRR, not UL
+        self.assertEqual(req.loc['N_K', 'target'], 3500)         # AI when no RNI
+        req = knhanes.requirement(t, 2, 80)                       # top-coded age -> 75+
+        self.assertEqual(req.loc['N_FE', 'target'], 6)
+        self.assertEqual(req.loc['N_B1', 'target'], 0.8)
+        self.assertEqual(req.loc['N_NA', 'upper'], 1800)
+
+    def test_kdris_cover_every_adult_age(self):
+        import knhanes
+        t = knhanes.kdris()
+        n = t.knhanes_var.nunique()
+        for sex in (1, 2):
+            for age in range(19, 81):
+                self.assertEqual(len(knhanes.requirement(t, sex, age)), n, (sex, age))
+
+    def test_kdris_kegg_match_knhanes_map(self):
+        import knhanes
+        t = knhanes.kdris().dropna(subset=['kegg'])
+        for var, kegg in zip(t.knhanes_var, t.kegg):
+            self.assertEqual(knhanes.NUT2KEGG.get(var), kegg, var)
+
+    def test_same_kegg_codes_as_nhanes(self):
+        """If two sources call one nutrient by different KEGG codes, their E cannot be compared."""
+        import knhanes
+        import nhanes
+        self.assertTrue(set(knhanes.NUT2KEGG.values()) <= set(nhanes.NUT2KEGG.values()))
+        self.assertEqual(len(set(knhanes.NUT2KEGG.values())), len(knhanes.NUT2KEGG))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2 if '-v' in sys.argv else 1)

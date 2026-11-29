@@ -1,6 +1,6 @@
 # 개별 추천 — KNHANES × ourkg 설계 계획
 
-> **아직 하나도 측정하지 않았다.** 이 문서는 **계획**이다. 수치가 나오면
+> **2026-11-29: only the first step (estimating E) has been measured — see §10.** 나머지는 아직 **계획**이다. 수치가 나오면
 > `RESULTS.md` 에 절을 열고, 결론만 이쪽으로 당겨 온다. 계획과 결과를 같은
 > 문서에 섞으면 "하려던 것" 과 "된 것" 이 구별되지 않는다.
 
@@ -277,6 +277,78 @@ fitting 과 같은 함정).
 - `신뢰도[c]` 의 정의 — q 값 기반인지 소스 수 기반인지.
 - C 의 제약을 하드 필터로 둘지 페널티로 둘지. 하드면 후보가 과하게 줄 수 있다.
 - 추천 단위 — 단품인지 식단(끼니 조합)인지. 과제 요구를 다시 읽어야 한다.
+
+---
+
+## 10. Progress log
+
+### 2026-11-29 — Data check and KNHANES `E` (`ourkg/knhanes.py`)
+
+**Confirmed from the data** (2022 and 2024 SAS files, 9th-cycle codebook)
+
+- **PHQ-9 is present in both 2022 and 2024** (`BP_PHQ_1`–`9`, total `mh_PHQ_S`).
+  Codebook p.152 says "9th cycle, years 1 and 3 (2022, 2024) only". 8 = not applicable, 9 = unknown.
+- Adults with a complete PHQ-9 and a completed nutrition survey: **4,565** in 2022
+  (PHQ-9>=10: 208) and **5,421** in 2024 (234).
+- **The 24-hour recall covers one day per person.** In 24RC each ID has a single
+  `N_DAY`. The NHANES-style evaluation (recommend from day 1, score on day 2) is
+  not possible here.
+- 24RC is recorded per **ingredient, not per dish** (median 70–73 rows per person,
+  about 2,300 ingredient codes). **2024 has English names (`N_ENAME`) for 98.4%**
+  of rows, so mapping to FDC for method D may be easier than expected.
+- SAS strings **mix UTF-8 and CP949**. Reading with `encoding='cp949'` crashes
+  (unlike the assumption in §2). `knhanes.decode` tries both.
+- Of the 28 nutrients, **16 map to a single KEGG compound**. Fatty acids are only
+  given as SFA, MUFA, PUFA, n-3 and n-6 totals, so they cannot be split by chain.
+  The harmful side of the NHANES `E` (saturated fatty acid chains) is missing here.
+
+**Result** — estimate on 2022, validate on 2024
+
+```
+compounds 16 — q<0.05: 5 (phosphorus, beta-carotene, cholesterol, folate, potassium)
+partial correlation of the person score with PHQ-9 in 2024
+(adjusted for age, sex, log energy, income, education, smoking, BMI)
+  KNHANES (2022 estimate)  r=-0.0455 (95% -0.0734 to -0.0176)
+  Equal weights (all +1)   r=-0.0372 (95% -0.0648 to -0.0099)
+  ProMENDA                 r=-0.0278 (95% -0.0552 to +0.0019)
+  NHANES                   r=-0.0459 (95% -0.0734 to -0.0177)
+```
+
+- **All 16 compounds have β<0 (all beneficial).** That is also why sign agreement
+  with NHANES is 1.000. `E` probably measures one common factor ("eats more of all
+  nutrients") rather than telling compounds apart: the equal-weight control gives
+  almost the same r (the intervals overlap).
+- The NHANES `E` fits Korean 2024 data equally well. A weighting built on another
+  country's data transfers, which is worth noting.
+- The effect is small (|r| about 0.05), and the study is observational, not causal.
+
+### 2026-11-29 — KDRI table (`setup/kdris.csv`, `setup/kdris_limits.csv`)
+
+- Source: **2025 KDRI** (published 2025-12-31), Korean summary pages xi–xx. The
+  2020 edition named in §7 has been replaced. The errata (third revision,
+  2026-03-16) only changes the pregnancy iron EAR, so adult values are unaffected.
+- `kdris.csv`: 18 nutrients × 2 sexes × 5 adult age groups (19-29, 30-49, 50-64,
+  65-74, 75+). Values were read by column position from the PDF text and checked
+  against page images. Tests compare spot values with the source.
+- `kdris_limits.csv`: cholesterol < 300 mg/day, saturated fat < 7% and total sugar
+  ≤ 20% of energy (p.xi). These are for method C.
+- `knhanes.requirement(table, sex, age)` gives each person's target (RNI, or AI if
+  there is no RNI) and upper bound (UL, or CDRR for sodium).
+- Not included: folate UL (applies to synthetic folic acid only), niacin UL
+  (nicotinic acid only), magnesium UL (non-food sources only). The vitamin A UL
+  applies to preformed retinol.
+
+Share of KNHANES 2024 adults (n=5,856) below the target on the recall day:
+vitamin D 96%, vitamin E 91%, vitamin A 86%, calcium 84%, vitamin C 81%,
+potassium 77%, folate 74% … iron 49%, zinc 43%. Sodium is above the CDRR for 68%.
+**These are single-day intakes, not usual intakes.** Day-to-day variation makes
+"below target" look more common than it is, so a gap from one day is a rough
+signal. With most people short of most nutrients, `clip(g_u)` (§8) matters.
+
+**Implication for method A** — if every `E` has the same sign, `g_u × E` becomes
+almost the same as "foods that fill the nutrients you lack", and little of the
+depression axis remains. Choose the `E` source **by measurement** as §8 says, and
+always report equal weights as a control.
 
 ---
 
