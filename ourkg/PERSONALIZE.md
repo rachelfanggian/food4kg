@@ -638,7 +638,55 @@ KNHANES E, every 2024 adult:
 - Which λ is "right" cannot be read from KNHANES: familiarity and variety trade
   off, and nothing here measures whether people would follow the list.
 
-Next (not done): the CF matrix of §4-D.
+### 2026-11-30 — Method D: CF on recall days and a hybrid with the nutrition score (`ourkg/knhanes_cf.py`)
+
+Items: the 162 Korean-pool foods. Train: the (person × food) eaten/not-eaten
+matrix of 4,945 KNHANES **2022** adults. Test: 5,738 **2024** adults with at least
+5 pool foods on their recall day; 20% of each person's foods are hidden and every
+method ranks the rest (no person is in both years). Similarities: `S_cf` =
+co-occurrence cosine, `S_kg` = cosine of the foods' compound profiles in our KG,
+`S(a) = a·S_cf + (1-a)·S_kg`. Baseline: popularity in 2022.
+
+recall@10 (NDCG@10) of the hidden foods (`personalize_cf_eval.csv`):
+
+| Method | All 162 foods | Without the 19 staples |
+|---|---|---|
+| Popularity | 0.591 (0.583) | 0.343 (0.209) |
+| CF, a = 1 | **0.616 (0.607)** | **0.391 (0.279)** |
+| a = 0.75 | 0.601 (0.560) | 0.356 (0.259) |
+| a = 0.5 | 0.449 (0.456) | 0.307 (0.236) |
+| a = 0.25 | 0.417 (0.418) | 0.281 (0.215) |
+| KG only, a = 0 | 0.147 (0.105) | 0.099 (0.054) |
+
+- Staples = foods eaten by more than 30% of 2022 adults (garlic, salt, onions,
+  sesame oil, soy sauce, kimchi, ...). With them, popularity is hard to beat.
+  **Without them, CF beats popularity clearly** (recall +14%, NDCG +34%), so the
+  co-occurrence matrix carries personal eating patterns, not only popularity.
+- **KG similarity does not predict what people eat together**, and mixing it in
+  only lowers CF. Our KG measures what a food contains; acceptability is a
+  different axis. The KG's role stays in the nutrition score (method A).
+
+Hybrid on the same split (`personalize_cf_hybrid.csv`): candidates = pool foods
+not visible to the model and allowed by method C; rank by
+`beta·pct(CF) + (1-beta)·pct(nutrition score, KNHANES E)`.
+
+| beta (CF weight) | recall@10 of hidden foods | Nutrients below target after Top-3 (median / mean; before = 8) |
+|---|---|---|
+| 0 (nutrition only) | 0.038 | 2 / 2.31 |
+| 0.25 | 0.115 | 2 / 2.48 |
+| 0.5 | 0.194 | 3 / 3.43 |
+| 0.75 | 0.322 | 4 / 4.14 |
+| 1 (CF only) | 0.589 | 7 / 6.65 |
+
+- **beta = 0.25 triples acceptability** (0.04 → 0.12) for a small loss of benefit
+  (mean 2.31 → 2.48 nutrients below target; median unchanged). Above 0.5 the list
+  fills with staples and condiments and the nutrition benefit is mostly lost.
+- No constraint violations at any beta (method C runs first).
+- The trade-off is the main result of method D: acceptability and benefit pull in
+  different directions, and the plan's "CF as a comparison group and acceptability
+  correction" (§4-D) is the right role for it, at a small weight.
+- Limits: one recall day per person, so "would eat" is approximated by "ate on
+  that day"; staples dominate the raw numbers; nothing here measures mood.
 
 ---
 

@@ -1742,6 +1742,34 @@ class PersonalizeTest(unittest.TestCase):
         self.assertTrue(rx.search('Barley, pearled, raw'))
 
 
+class KnhanesCfTest(unittest.TestCase):
+    """Building blocks of the KNHANES CF evaluation (method D)."""
+
+    def test_cosine_zero_diagonal_and_cooccurrence(self):
+        import numpy as np
+        import knhanes_cf as C
+        X = np.array([[1, 1, 0], [1, 1, 0], [0, 0, 1]])
+        S = C.cosine(X)
+        self.assertEqual(S[0, 0], 0.0)
+        self.assertAlmostEqual(S[0, 1], 1.0)              # always eaten together
+        self.assertEqual(S[0, 2], 0.0)                    # never eaten together
+
+    def test_recall_ndcg(self):
+        import knhanes_cf as C
+        r, n = C.recall_ndcg(['a', 'b', 'c'], {'a', 'c'}, k=3)
+        self.assertEqual(r, 1.0)
+        self.assertLess(n, 1.0)                           # c is at rank 3, not 2
+        self.assertEqual(C.recall_ndcg(['x', 'y'], {'a'}, k=2), (0.0, 0.0))
+
+    def test_split_hides_at_least_one(self):
+        import numpy as np
+        import knhanes_cf as C
+        vis, hid = C.split({'a', 'b', 'c'}, np.random.default_rng(0))
+        self.assertEqual(len(hid), 1)
+        self.assertEqual(set(vis) | hid, {'a', 'b', 'c'})
+        self.assertFalse(set(vis) & hid)
+
+
 class KnhanesMapTest(unittest.TestCase):
     """Name rules of the KNHANES -> FDC candidate sheet (method D)."""
 
