@@ -22,12 +22,17 @@ Personal data stays in **nutrient/compound space** (§1). For each nutrient with
 control** (PERSONALIZE.md §10: KNHANES E is all positive, so it may add nothing).
 
 Amounts are **per serving**, not per 100 g (§3 (2)): FDC food_portion median,
-filled with the food-group median (`analyze.serving_grams`). Capping `cover` at 1
-stops one fortified food from dominating.
+filled with the food-group median (`serving_grams`), then cut to an energy cap
+(`cap_by_energy`) because FDC portions are often "1 cup". Capping `cover` at 1
+stops one fortified food from dominating; `FORTIFIED` drops such products anyway.
 
 Method C removes foods that break a person's health limits before ranking (§4-C).
 Limits use KDRI values and our own per-serving shares (`SERVING_SHARE`), not KG
-inference (§18).
+inference (§18). For everyone, one serving may not push intake over a KDRI UL
+(`ul_room`).
+
+The Top-K is taken greedily with a diversity rule (`diversify`): one food per name
+stem, at most `MAX_PER_GROUP` per food group.
 """
 import functools
 import os
@@ -45,6 +50,15 @@ CURATED = ('foundation_food', 'sr_legacy_food', 'survey_fndds_food')
 # FDC amounts are in grams (build.py UNIT_MODE). KDRI units per gram:
 UNIT_PER_G = {'mg': 1e3, 'mg_NE': 1e3, 'ug': 1e6, 'ug_DFE': 1e6, 'g': 1.0}
 SUGARS = ('C00089', 'C00031', 'C00095')        # sucrose, glucose, fructose
+RETINOL = 'C00473'
+# Baby food is not for adults. American Indian/Alaska Native foods (caribou, wild
+# rose hips, ...) are regional foods a Korean user cannot buy; they won Top-10
+# places once servings were capped.
+EXCLUDED_GROUPS = ('Baby Foods', 'American Indian/Alaska Native Foods')
+# Tolerable upper levels (UL) that apply to food. The KDRI vitamin A UL is for
+# preformed vitamin A (retinol), so it is checked against retinol. Niacin and folate
+# ULs refer to supplement or fortified forms and are not used.
+UL_FROM_FOOD = ('N_VA_RAE', 'N_VITD', 'N_VITC', 'N_CA', 'N_PHOS', 'N_FE', 'N_ZN')
 # Method C: one serving may use at most this share of a daily limit.
 SERVING_SHARE = 0.25
 E_SOURCES = ('equal', 'knhanes', 'nhanes', 'promenda')
@@ -58,8 +72,9 @@ MAX_PORTION_G = 500
 # run surfaced flours, cornmeal and fish oil, which are ingredients or supplements.
 NOT_AS_EATEN = (r'mature seeds, raw|meal, defatted|formulated bar|'
                 r'not reconstituted|frozen concentrate|, dry\b|dehydrated|'
-                r'juice concentrate|\buncooked\b|^Rice, .*\braw\b|^Lentils, .*\braw\b|'
-                r'^(?:Soy )?flour\b|^(?:Cornmeal|Fish oil|Leavening|Yeast extract)\b')
+                r', crude\b|juice concentrate|\buncooked\b|^Rice, .*\braw\b|^Lentils, .*\braw\b|'
+                r'^(?:Soy )?flour\b|\w+seed flour|\bdefatted\b|meat extender|'
+                r'^(?:Cornmeal|Fish oil|Leavening|Yeast extract)\b')
 # Fortified products. Their vitamin and mineral amounts are added by the maker, so
 # they fill every gap at once and push whole foods out (second run: enriched
 # ready-to-eat cereal, fortified peanut butter, protein drinks in most Top-10s).
@@ -67,8 +82,63 @@ NOT_AS_EATEN = (r'mature seeds, raw|meal, defatted|formulated bar|'
 # when the name does not say so; cooked cereals ("Cereals, oats, ...") stay.
 FORTIFIED = (r'fortified|vitamins? and minerals?|with added (?:vitamin|calcium|nutrient)|'
              r'nutrition(?:al)? (?:shake|drink|bar)|meal replacement|protein (?:drink|shake)|'
-             r'Muscle Milk|\bBoost\b|\bEnsure\b|\bGlucerna\b|SLIM-FAST|'
+             r'Muscle Milk|\bBoost\b|\bEnsure\b|\bGlucerna\b|SLIM-FAST|energy drink|'
              r'^Cereals ready-to-eat|^Cereal, ')
+
+
+# A serving may carry at most this many kcal. FDC portions are often "1 cup", which
+# for dense foods is far more than one eats (1 cup of peanuts = 145 g = 820 kcal;
+# 1 cup of dried radish = 116 g, several cups once soaked). 200 kcal is 10% of a
+# 2,000 kcal day; vegetables get 100 kcal so dried vegetables and seaweed are
+# scored near an eaten amount. Both numbers are our choice, not a guideline.
+ENERGY_CAP_KCAL = 200.0
+ENERGY_CAP_BY_GROUP = {'Vegetables and Vegetable Products': 100.0}
+# Diversity rule for the Top-K: at most one food per name stem ("Soybeans, ...",
+# "Fish, salmon, ...") and at most MAX_PER_GROUP foods per FDC food group.
+MAX_PER_GROUP = 3
+GENERIC_STEMS = {'fish', 'seeds', 'nuts', 'beverages', 'spices', 'cheese', 'fast foods',
+                 'lamb', 'veal', 'beef', 'pork', 'chicken', 'turkey', 'game meat',
+                 'mollusks', 'crustaceans', 'cereals', 'babyfood', 'restaurant'}
+DIVERSIFY_POOL = 300
+
+
+def cap_by_energy(grams, kcal_per_100g, groups):
+    """Shrink servings that carry more than the energy cap of their food group.
+    Foods without an energy value keep their portion."""
+    cap = pd.Series(groups, index=grams.index).map(ENERGY_CAP_BY_GROUP).fillna(ENERGY_CAP_KCAL)
+    kcal = pd.Series(kcal_per_100g, index=grams.index)
+    limit = (cap / kcal * 100).where(kcal > 0)
+    return grams.where(limit.isna() | (grams <= limit), limit)
+
+
+ORGAN_MEAT = r'\bliver\b|giblets|variety meats|\bkidneys?\b|\bheart\b'
+
+
+def name_stem(name):
+    """First comma token of an FDC name; two tokens when the first is generic.
+    All organ meats share one stem, so a list holds at most one liver."""
+    import re
+    if re.search(ORGAN_MEAT, str(name), re.I):
+        return 'organ meat'
+    parts = [t.strip().lower() for t in str(name).split(',')]
+    return ', '.join(parts[:2]) if parts[0] in GENERIC_STEMS and len(parts) > 1 else parts[0]
+
+
+def diversify(order, stems, groups, k=None, max_per_group=MAX_PER_GROUP):
+    """Greedy Top-K from foods sorted by score, skipping repeated stems and
+    full food groups. Falls back to the plain order if the rule leaves fewer than k."""
+    k = k or TOP_K
+    out, seen, per_group = [], set(), {}
+    for f in order:
+        st, g = stems[f], groups[f]
+        if st in seen or per_group.get(g, 0) >= max_per_group:
+            continue
+        out.append(f)
+        seen.add(st)
+        per_group[g] = per_group.get(g, 0) + 1
+        if len(out) == k:
+            return out
+    return out + [f for f in order if f not in out][:k - len(out)]
 
 
 def serving_grams(foods):
@@ -95,7 +165,7 @@ def food_table():
     import toperr
     long = pd.read_csv(outp('food_compound_long.csv'))
     foods = pd.read_csv(outp('foods.csv')).set_index('food_key')
-    foods = foods[foods.data_type.isin(CURATED) & (foods.food_group != 'Baby Foods')]
+    foods = foods[foods.data_type.isin(CURATED) & ~foods.food_group.isin(EXCLUDED_GROUPS)]
     name = foods.food_name.astype(str)
     foods = foods[~name.str.contains(toperr.POWDER, case=False, regex=True)
                   & ~name.str.contains(NOT_AS_EATEN, case=False, regex=True)
@@ -103,11 +173,15 @@ def food_table():
     kd = knhanes.kdris().dropna(subset=['kegg']).drop_duplicates('kegg')
     unit = dict(zip(kd.kegg, kd.unit))
     unit['C00187'] = 'mg'                                   # cholesterol limit is mg/day
+    unit[RETINOL] = 'ug'                                    # preformed vitamin A, for the UL
     keep = list(unit) + list(SUGARS)
     F = (long[long.food_key.isin(foods.index) & long.kegg.isin(keep)]
          .pivot_table(index='food_key', columns='kegg', values='amount_g', fill_value=0.0)
          .reindex(index=foods.index, columns=keep).fillna(0.0))
-    grams = serving_grams(foods).values
+    kcal = pd.read_csv(outp('food_form.csv'), index_col=0).energy_kcal.reindex(foods.index)
+    portion = serving_grams(foods)
+    grams = cap_by_energy(portion, kcal.values, foods.food_group.values).values
+    foods = foods.assign(portion_g=portion.values, stem=foods.food_name.map(name_stem))
     per_serving = F.mul(grams / 100.0, axis=0)
     for k, u in unit.items():
         per_serving[k] *= UNIT_PER_G[u]
@@ -148,7 +222,7 @@ def virtual_profiles(year=2024):
     """
     d = knhanes.load(year)
     d = d[(d.age >= 19) & (d.N_EN > 0)]
-    nut = [v for v in knhanes.kdris().knhanes_var.unique()] + ['N_CHOL']
+    nut = [v for v in knhanes.kdris().knhanes_var.unique()] + ['N_CHOL', 'N_RETIN']
     spec = [
         ('healthy_young_man', 1, 25, {}, set()),
         ('hypertensive_middle_man', 1, 52, {'N_NA': 1.6, 'N_K': 0.7}, {'hypertension'}),
@@ -224,13 +298,37 @@ def person_needs(intake, sex, age):
     return (pd.Series(gap), pd.Series(excess), pd.Series(target), pd.Series(upper))
 
 
-def allowed(per_serving, flags, target, upper):
+def ul_room(intake, sex, age):
+    """Room left under each food-relevant UL, keyed by KEGG: max(UL - intake, 0).
+    Vitamin A uses the person's retinol intake (`N_RETIN`) against the vitamin A UL."""
+    req = _requirement(int(sex), int(age))
+    kegg = _kdris().drop_duplicates('knhanes_var').set_index('knhanes_var').kegg
+    room = {}
+    for var in UL_FROM_FOOD:
+        ul = req.loc[var, 'upper'] if var in req.index else np.nan
+        if pd.isna(ul):
+            continue
+        if var == 'N_VA_RAE':
+            k, x = RETINOL, intake.get('N_RETIN', np.nan)
+        else:
+            k, x = kegg.get(var), intake.get(var, np.nan)
+        if isinstance(k, str) and pd.notna(x):
+            room[k] = max(float(ul) - float(x), 0.0)
+    return pd.Series(room, dtype=float)
+
+
+def allowed(per_serving, flags, target, upper, room=None):
     """Method C: True for foods that keep every flagged limit (hard filter).
 
     Safety wins over benefit: a CKD potassium limit applies even though the
     hypertension rule would reward potassium (PERSONALIZE.md §4-C).
+    `room` (from `ul_room`) applies to everyone: one serving may not push intake
+    over a UL.
     """
     ok = pd.Series(True, index=per_serving.index)
+    for k, r in ({} if room is None else room).items():
+        if k in per_serving:
+            ok &= per_serving[k] <= r
     s = SERVING_SHARE
     if 'hypertension' in flags:
         ok &= per_serving['C01330'] <= s * 2300                 # sodium CDRR
@@ -282,20 +380,22 @@ def run(sources=E_SOURCES):
         w = e_weights(src, per_serving.columns)
         for p in profiles:
             gap, excess, target, upper = person_needs(p['intake'], p['sex'], p['age'])
-            ok = allowed(per_serving, p['flags'], target, upper)
+            room = ul_room(p['intake'], p['sex'], p['age'])
+            ok = allowed(per_serving, p['flags'], target, upper, room)
             sc = score(per_serving[ok], gap, excess, target, upper, w)
-            top = list(sc.sort_values(ascending=False).index[:TOP_K])
+            top = diversify(sc[sc > 0].nlargest(DIVERSIFY_POOL).index, foods.stem, foods.food_group)
             tops[(src, p['profile'])] = top
             intake_kegg = pd.Series({kegg_of[v]: x for v, x in p['intake'].items() if v in kegg_of})
             before, after = gap_after(per_serving, top, intake_kegg, target)
             res = foods.loc[top, ['fdc_id', 'food_name', 'food_group']].reset_index()
             _, err = toperr.flag(res, K=TOP_K)
-            viol = int((~allowed(per_serving.loc[top], p['flags'], target, upper)).sum())
+            viol = int((~allowed(per_serving.loc[top], p['flags'], target, upper, room)).sum())
             rows.append({'e_source': src, 'profile': p['profile'], 'flags': ','.join(sorted(p['flags'])),
                          'candidates': int(ok.sum()), 'below_target_before': before,
                          'below_target_after_top3': after, 'constraint_violations': viol,
                          'sanity_errors': err['total_dedup'], 'small_serving': err['small_serving'],
                          'powder': err['powder'], 'syrup': err['syrup'], 'extras': err['extras'],
+                         'food_groups': foods.loc[top, 'food_group'].nunique(),
                          'top10': ' | '.join(foods.loc[top, 'food_name'].str[:40])})
     t = pd.DataFrame(rows)
     names = [p['profile'] for p in profiles]
@@ -324,7 +424,7 @@ def real_people(year=2024):
     no flag, so flags are a lower bound. PHQ-9 is kept for subgroup summaries only.
     """
     d = knhanes.load(year).copy()
-    nut = list(_kdris().knhanes_var.unique()) + ['N_CHOL']
+    nut = list(_kdris().knhanes_var.unique()) + ['N_CHOL', 'N_RETIN']
     for c in nut + list(EXAM) + ['age', 'sex', 'N_EN']:
         d[c] = pd.to_numeric(d[c], errors='coerce')
     d = d[(d.age >= 19) & (d.N_EN > 0)].dropna(subset=nut).copy()
@@ -366,47 +466,60 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
         'phq9_ge10': people.index[people.phq9 >= 10],
         'phq9_lt10': people.index[people.phq9 < 10],
     }
-    rows, food_rows = [], []
+    rows, food_rows, after_of = [], [], {}
     for src in sources:
         w = e_weights(src, per_serving.columns)
-        tops, rec = {}, []
+        tops, plain, rec = {}, {}, []
         for i, p in people.iterrows():
             intake = p[nut]
             gap, excess, target, upper = person_needs(intake, p.sex, p.age)
-            ok = allowed(per_serving, p.cond, target, upper)
+            room = ul_room(p, p.sex, p.age)
+            ok = allowed(per_serving, p.cond, target, upper, room)
             sc = score(per_serving[ok], gap, excess, target, upper, w)
-            top = list(sc.nlargest(TOP_K).index)
+            pool = sc[sc > 0].nlargest(DIVERSIFY_POOL).index   # a food must help
+            plain[i] = list(pool[:TOP_K])
+            top = diversify(pool, foods.stem, foods.food_group)
             tops[i] = top
             intake_kegg = pd.Series({kegg_of[v]: x for v, x in intake.items()})
             before, after = gap_after(per_serving, top, intake_kegg, target)
-            viol = int((~allowed(per_serving.loc[top], p.cond, target, upper)).sum())
+            after_of[(i, 'diversified')] = after
+            after_of[(i, 'plain')] = gap_after(per_serving, plain[i], intake_kegg, target)[1]
+            viol = int((~allowed(per_serving.loc[top], p.cond, target, upper, room)).sum())
             rec.append((int(ok.sum()), before, after, viol))
         rec = pd.DataFrame(rec, columns=['candidates', 'before', 'after', 'viol'], index=people.index)
         # Sanity rules on the 300 most frequent Top-10 foods (toperr works per list).
-        freq = pd.Series([f for t in tops.values() for f in t]).value_counts()
-        res = foods.loc[freq.index[:300], ['fdc_id', 'food_name', 'food_group']].reset_index()
-        flagged, _ = toperr.flag(res, K=len(res))
-        bad = set(flagged.food_key[flagged['오류']])         # column '오류' = any rule
-        rng = np.random.default_rng(seed)
-        for g, idx in groups.items():
-            if len(idx) == 0:
-                continue
-            r = rec.loc[idx]
-            lists = {tuple(sorted(tops[i])) for i in idx}
-            rows.append({
-                'e_source': src, 'group': g, 'n': len(idx),
-                'distinct_top10': len(lists),
-                'jaccard_median': pair_jaccard(tops, idx, rng),
-                'candidates_median': float(r.candidates.median()),
-                'below_target_before_median': float(r.before.median()),
-                'below_target_after_top3_median': float(r.after.median()),
-                'constraint_violations': int(r.viol.sum()),
-                'sanity_flagged_share': float(np.mean([np.mean([f in bad for f in tops[i]]) for i in idx])),
-            })
-        for k, c in freq.head(30).items():
-            food_rows.append({'e_source': src, 'food_name': foods.loc[k, 'food_name'],
-                              'food_group': foods.loc[k, 'food_group'],
-                              'share_of_people': c / len(people), 'sanity_flag': k in bad})
+        for mode, lists_of in (('plain', plain), ('diversified', tops)):
+            freq = pd.Series([f for t in lists_of.values() for f in t]).value_counts()
+            res = foods.loc[freq.index[:300], ['fdc_id', 'food_name', 'food_group']].reset_index()
+            flagged, _ = toperr.flag(res, K=len(res))
+            bad = set(flagged.food_key[flagged['\uc624\ub958']])      # column '오류' = any rule
+            rng = np.random.default_rng(seed)
+            for g, idx in groups.items():
+                if len(idx) == 0:
+                    continue
+                r = rec.loc[idx]
+                sub = [lists_of[i] for i in idx]
+                f_sub = pd.Series([f for t in sub for f in t]).value_counts()
+                rows.append({
+                    'e_source': src, 'top10': mode, 'group': g, 'n': len(idx),
+                    'distinct_top10': len({tuple(sorted(t)) for t in sub}),
+                    'jaccard_median': pair_jaccard(lists_of, idx, rng),
+                    'distinct_foods': len(f_sub),
+                    'top_food_share': float(f_sub.iloc[0] / len(idx)),
+                    'food_groups_per_list_median': float(np.median(
+                        [foods.loc[t, 'food_group'].nunique() for t in sub])),
+                    'candidates_median': float(r.candidates.median()),
+                    'below_target_before_median': float(r.before.median()),
+                    'below_target_after_top3_median': float(np.median([after_of[(i, mode)] for i in idx])),
+                    'constraint_violations': int(r.viol.sum()),
+                    'sanity_flagged_share': float(np.nanmean([np.mean([f in bad for f in t]) if t else np.nan for t in sub])),
+                    'short_lists': int(sum(len(t) < TOP_K for t in sub)),
+                })
+            for k, c in freq.head(30).items():
+                food_rows.append({'e_source': src, 'top10': mode, 'food_name': foods.loc[k, 'food_name'],
+                                  'food_group': foods.loc[k, 'food_group'],
+                                  'serving_g': round(float(foods.loc[k, 'serving_g']), 1),
+                                  'share_of_people': c / len(people), 'sanity_flag': k in bad})
         print(f'    {src}: done')
     t = pd.DataFrame(rows)
     t.to_csv(outp('personalize_knhanes.csv'), index=False)
@@ -416,8 +529,9 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     print('[3/3] most often recommended foods (share of people with the food in Top-10)')
     f = pd.DataFrame(food_rows)
     for src in sources:
-        print(f'  {src}')
-        print(f[f.e_source == src].head(15).to_string(index=False))
+        for mode in ('plain', 'diversified'):
+            print(f'  {src} / {mode}')
+            print(f[(f.e_source == src) & (f.top10 == mode)].head(12).to_string(index=False))
     return t
 
 

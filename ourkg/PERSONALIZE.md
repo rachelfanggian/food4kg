@@ -347,6 +347,10 @@ signal. With most people short of most nutrients, `clip(g_u)` (§8) matters.
 
 ### 2026-11-30 — Methods A + C on five virtual profiles (`ourkg/personalize.py`)
 
+*History: numbers in this subsection and the next are from before the energy cap,
+UL rule and diversity rule. Current numbers are in "Serving energy cap, KDRI ULs
+and a diversity rule" below.*
+
 The §7 gate: five profiles built from KNHANES 2024 medians of the matching sex and
 age group (healthy young man, hypertensive middle-aged man, diabetic and
 depressed older woman, underweight young woman, CKD older man). Intakes are
@@ -425,6 +429,64 @@ microdata may not be redistributed. Counts are unweighted (`wt_tot` not used).
   the dried weight of an FDC portion, which overstates what one eats.
 - PHQ-9 ≥ 10 people get lists like everyone else; with one recall day and no
   follow-up, KNHANES cannot tell whether the lists would help mood (§6).
+
+### 2026-11-30 — Serving energy cap, KDRI ULs and a diversity rule
+
+The real-person run showed three problems: FDC "1 cup" portions made dense foods
+look like one serving (1 cup of peanuts = 145 g = 820 kcal, 1 cup of dried radish
+= 116 g); a list could hold several livers; and the same few foods filled most
+lists. Changes in `personalize.py`:
+
+- **Energy cap per serving** (`cap_by_energy`): at most 200 kcal per serving,
+  100 kcal for vegetables (energy from `food_form.csv`). Our choice, not a guideline.
+- **KDRI UL for everyone** (`ul_room`): one serving may not push intake over the UL
+  of vitamin A (checked against retinol, as the UL is for preformed vitamin A),
+  vitamin D, vitamin C, calcium, phosphorus, iron or zinc. Niacin and folate ULs
+  refer to supplement forms and are not used. This removes beef and pork liver.
+- **Diversity rule** (`diversify`): one food per name stem (all organ meats share
+  one stem), at most 3 foods per FDC food group, from the 300 best foods with a
+  positive score.
+- More filters: energy drinks, crude brans and germs, seed flours, defatted
+  products, meat extender, and the American Indian/Alaska Native food group
+  (regional foods a Korean user cannot buy).
+
+**Virtual profiles** (`personalize_profiles.csv`, all four E sources)
+
+| Check | Result |
+|---|---|
+| Individuality (median Jaccard between profiles) | 0.00–0.29 |
+| Constraint violations | 0 |
+| Sanity errors in Top-10 (`toperr`) | 0 in every list (before: 0–4) |
+| Food groups per Top-10 | 4–6 |
+| Nutrients below target after the Top-3 | 6–12 → 0–6 |
+
+**Every KNHANES 2024 adult** (`personalize_knhanes.csv`; `plain` = Top-10 by score,
+`diversified` = with the diversity rule; both after the cap, UL and filters)
+
+| Check | Equal, plain | Equal, diversified | KNHANES E, plain | KNHANES E, diversified |
+|---|---|---|---|---|
+| Distinct Top-10 lists (of 5,856) | 3,408 | 4,687 | 3,577 | 4,369 |
+| Food groups per list (median) | 2 | 6 | 3 | 5 |
+| Share of people given the most frequent food | 48% | 50% | 37% | 43% |
+| Top-10 foods hit by a `toperr` rule | 1.3% | 1.7% | 4.2% | 1.6% |
+| Constraint violations | 0 | 0 | 0 | 0 |
+| Nutrients below target, before → after Top-3 (median) | 8 → 2 | 8 → 2 | 8 → 2 | 8 → 2 |
+
+- Compared with the run before these changes (most frequent food 64–69%, 8.7–8.9%
+  of foods hit by a `toperr` rule), **one food dominates less and far fewer foods
+  break a sanity rule**.
+- The diversity rule makes lists more varied (2–3 → 5–6 food groups) and more
+  distinct between people, at no cost in gap coverage. It does not stop the
+  single best food from reaching many people (it slightly raises the top share).
+- 30 (equal) and 46 (KNHANES E) people get fewer than 10 foods: they have almost
+  no gap, so few foods score above 0.
+- **The foods are still American.** Brussels sprouts, mustard spinach, canned
+  salmon, emu and BOLTHOUSE juice are fine nutrient sources, but not what a
+  Korean adult eats. Method D (map the ~300 most eaten KNHANES ingredients to
+  FDC) is the next step to rank familiar foods and to check realism against
+  what people actually ate.
+- The CKD list still contains "Water, NFS" with a near-zero score; with the
+  potassium and phosphorus limits few foods fill a gap.
 
 ---
 

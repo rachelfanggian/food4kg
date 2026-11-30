@@ -1654,6 +1654,43 @@ class PersonalizeTest(unittest.TestCase):
         ok = personalize.allowed(ps, set(), target, pd.Series(dtype=float))
         self.assertTrue(ok.all())
 
+    def test_ul_room_applies_to_everyone(self):
+        import personalize
+        ps = pd.DataFrame({'C00473': [100.0, 5000.0], 'C00023': [2.0, 2.0]}, index=['fish', 'liver'])
+        room = pd.Series({'C00473': 2500.0, 'C00023': 40.0})
+        ok = personalize.allowed(ps, set(), pd.Series(dtype=float), pd.Series(dtype=float), room)
+        self.assertEqual(ok.tolist(), [True, False])
+        intake = pd.Series({'N_RETIN': 500.0, 'N_FE': 10.0, 'N_ZN': 40.0})
+        r = personalize.ul_room(intake, 1, 25)
+        self.assertEqual(r['C00473'], 3000.0 - 500.0)     # vitamin A UL against retinol
+        self.assertEqual(r['C00038'], 0.0)                # zinc already over its UL
+
+    def test_energy_cap_shrinks_dense_servings(self):
+        import personalize
+        g = pd.Series([145.0, 116.0, 100.0, 50.0], index=['peanut', 'dried radish', 'water', 'egg'])
+        kcal = [567.0, 271.0, 0.0, 143.0]
+        groups = ['Legumes', 'Vegetables and Vegetable Products', 'Beverages', 'Dairy']
+        out = personalize.cap_by_energy(g, kcal, groups)
+        self.assertAlmostEqual(out['peanut'], 200 / 567 * 100)
+        self.assertAlmostEqual(out['dried radish'], 100 / 271 * 100)
+        self.assertEqual(out['water'], 100.0)             # no energy value: portion kept
+        self.assertEqual(out['egg'], 50.0)                # under the cap: portion kept
+
+    def test_diversify_skips_repeated_stems_and_full_groups(self):
+        import personalize
+        names = {'a': 'Fish, salmon, raw', 'b': 'Fish, salmon, canned', 'c': 'Fish, carp, raw',
+                 'd': 'Chicken, liver, raw', 'e': 'Beef, variety meats and by-products, liver',
+                 'f': 'Collards, raw', 'g': 'Fish, eel, raw', 'h': 'Fish, tuna, raw'}
+        stems = pd.Series({k: personalize.name_stem(v) for k, v in names.items()})
+        self.assertEqual(stems['a'], 'fish, salmon')
+        self.assertEqual(stems['d'], stems['e'])          # all organ meats share one stem
+        groups = pd.Series({'a': 'Fish', 'b': 'Fish', 'c': 'Fish', 'd': 'Poultry', 'e': 'Beef',
+                            'f': 'Veg', 'g': 'Fish', 'h': 'Fish'})
+        top = personalize.diversify(list('abcdefgh'), stems, groups, k=5, max_per_group=3)
+        self.assertEqual(top, ['a', 'c', 'd', 'f', 'g'])
+        top = personalize.diversify(list('abcdefgh'), stems, groups, k=8, max_per_group=3)
+        self.assertEqual(len(top), 8)                     # back-fills when the rule runs short
+
     def test_not_as_eaten_filter(self):
         import personalize
         rx = re.compile(personalize.NOT_AS_EATEN, re.I)
