@@ -563,9 +563,53 @@ same food as rank 204 so both coffee mixes are treated alike.
 **All 300 rows are reviewed: 215 `ok`, 7 `changed`, 78 `no_match`. Linked rows
 cover 75.4% of all grams eaten by KNHANES 2024 adults.**
 
-Next (not done): use the reviewed links to (a) restrict or boost recommendations
-to foods that map to what Korean adults eat, (b) score realism against each
-person's recall day, and (c) build the CF matrix of §4-D.
+### 2026-11-30 — Korean food pool and a realism check (`personalize.py real`)
+
+The reviewed links give a **Korean pool**: FDC foods that stand for ingredients
+Korean adults ate (162 foods after the personalize filters; raw rice, dry noodles
+and fortified chocolate milk drop out). `run_real` now writes a third list per
+person, `korean` (same score and diversity rule, Korean pool only), and three
+realism measures taken from KNHANES itself, not from the score:
+
+- `familiar_share_mean`: mean share of adults who ate a recommended food that day
+- `ate_share_mean`: share of a person's Top-10 that the person ate that day
+- `korean_food_share`: share of recommended foods inside the Korean pool
+
+Fixes found on the way: `FORTIFIED` matched "unfortified" and "without added
+vitamin A and vitamin D", and `NOT_AS_EATEN` matched "dry roasted" (almonds),
+while "Wheat flour, ..." and raw pearled barley slipped through. The six milk
+codes were relinked to the same FDC milk **without** added vitamins A and D, since
+Korean milk is mostly unfortified.
+
+Every KNHANES 2024 adult (5,856; recall day found for 5,851):
+
+| | Equal, diversified | Equal, Korean | KNHANES E, diversified | KNHANES E, Korean |
+|---|---|---|---|---|
+| Recommended foods in the Korean pool | 2.5% | 100% | 2.8% | 100% |
+| Adults who ate a recommended food that day (mean) | 0.1% | 5.3% | 0.1% | 6.7% |
+| Top-10 foods the person ate that day | 0.1% | 4.5% | 0.1% | 5.9% |
+| Nutrients below target, before → after Top-3 (median) | 8 → 2 | 8 → 2 | 8 → 2 | 8 → 2 |
+| Constraint violations | 0 | 0 | 0 | 0 |
+| Distinct Top-10 lists | 4,717 | 1,448 | 4,387 | 2,198 |
+| Share of people given the most frequent food | 50% | 90% | 43% | 76% |
+| People with fewer than 10 foods | 30 | 148 | 46 | 322 |
+
+- **The Korean pool makes lists about 40–60 times more familiar at no cost in
+  gap coverage.** The median person still goes from 8 to 2 nutrients below target
+  after the Top-3.
+- **The cost is variety.** 162 foods are few: Atlantic mackerel is in 90% of
+  equal-weight lists, broccoli in 76% of KNHANES-E lists, and up to 322 people get
+  a short list. Many Korean staples are `no_match` (kimchi types, tteok, doenjang
+  products, dried anchovy, miyeok), so the pool leans on Western-named foods.
+- Typical Korean-pool lists: mackerel, halibut (for gwangeo), canned tuna, boiled
+  broccoli and spinach, mango, orange, gold kiwi, kefir (for drinking yogurt),
+  lean pork leg, chicken breast, mung bean sprouts, tofu.
+- Recall-day hits measure familiarity, not benefit: a food a person already ate
+  is a realistic suggestion but not necessarily a needed one.
+
+Next (not done): a blend between the full FDC pool and the Korean pool (a
+familiarity bonus instead of a hard restriction) to keep variety; and the CF
+matrix of §4-D.
 
 ---
 

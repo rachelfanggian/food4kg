@@ -1710,7 +1710,9 @@ class PersonalizeTest(unittest.TestCase):
                      'Soymilk, chocolate, with added calcium, vitamins A and D'):
             self.assertTrue(rx.search(name), name)
         for name in ('Cereals, oats, regular and quick, cooked with water', 'Peanut butter, smooth',
-                     'Soybeans, green, raw', 'Rice, white, enriched, cooked'):
+                     'Soybeans, green, raw', 'Rice, white, enriched, cooked',
+                     'Soymilk, original and vanilla, unfortified',
+                     'Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D'):
             self.assertFalse(rx.search(name), name)
 
     def test_ingredient_filter(self):
@@ -1721,8 +1723,12 @@ class PersonalizeTest(unittest.TestCase):
                      'Orange juice, 100%, frozen, not reconstituted'):
             self.assertTrue(rx.search(name), name)
         for name in ('Tortillas, ready-to-bake or -fry, flour', 'Lentils, mature seeds, cooked, boiled',
-                     'Rice, white, long-grain, cooked'):
+                     'Rice, white, long-grain, cooked', 'Nuts, almonds, dry roasted, with salt added'):
             self.assertFalse(rx.search(name), name)
+        self.assertTrue(rx.search('Soup, ramen noodle, any flavor, dry'))
+        self.assertTrue(rx.search('Milk, dry, whole'))
+        self.assertTrue(rx.search('Wheat flour, white, bread, enriched'))
+        self.assertTrue(rx.search('Barley, pearled, raw'))
 
 
 class KnhanesMapTest(unittest.TestCase):

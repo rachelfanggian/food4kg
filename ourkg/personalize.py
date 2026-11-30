@@ -71,16 +71,18 @@ MAX_PORTION_G = 500
 # defatted meals, fortified "formulated bars" and frozen concentrates; the second
 # run surfaced flours, cornmeal and fish oil, which are ingredients or supplements.
 NOT_AS_EATEN = (r'mature seeds, raw|meal, defatted|formulated bar|'
-                r'not reconstituted|frozen concentrate|, dry\b|dehydrated|'
+                r'not reconstituted|frozen concentrate|, dry(?:,|$)|dehydrated|'
                 r', crude\b|juice concentrate|\buncooked\b|^Rice, .*\braw\b|^Lentils, .*\braw\b|'
-                r'^(?:Soy )?flour\b|\w+seed flour|\bdefatted\b|meat extender|'
+                r'^(?:Soy )?flour\b|\bflour, |\w+seed flour|\bdefatted\b|meat extender|'
+                r'^Barley, .*\braw\b|'
                 r'^(?:Cornmeal|Fish oil|Leavening|Yeast extract)\b')
 # Fortified products. Their vitamin and mineral amounts are added by the maker, so
 # they fill every gap at once and push whole foods out (second run: enriched
 # ready-to-eat cereal, fortified peanut butter, protein drinks in most Top-10s).
 # Cold breakfast cereals are dropped as a group because most are fortified even
 # when the name does not say so; cooked cereals ("Cereals, oats, ...") stay.
-FORTIFIED = (r'fortified|vitamins? and minerals?|with added (?:vitamin|calcium|nutrient)|'
+# "unfortified" and "without added vitamin ..." must not match.
+FORTIFIED = (r'(?<!un)fortified|vitamins? and minerals?|(?<!out) added (?:vitamin|calcium|nutrient)|'
              r'nutrition(?:al)? (?:shake|drink|bar)|meal replacement|protein (?:drink|shake)|'
              r'Muscle Milk|\bBoost\b|\bEnsure\b|\bGlucerna\b|SLIM-FAST|energy drink|'
              r'^Cereals ready-to-eat|^Cereal, ')
@@ -443,18 +445,57 @@ def pair_jaccard(tops, idx, rng, n=N_PAIRS):
     return float(np.median([jaccard(tops[i], tops[j]) for i, j in zip(a[keep], b[keep])]))
 
 
+def korean_foods(foods, year=2024):
+    """Foods Korean adults actually eat, from the reviewed KNHANES -> FDC map
+    (`setup/knhanes_fdc_map.csv`, method D step 1).
+
+    Returns (familiarity, eaten):
+      familiarity  food_key -> share of adults who ate it on the recall day
+                   (any linked ingredient code counts)
+      eaten        person ID -> set of food_keys eaten on the recall day
+    Only reviewed links (`ok`, `changed`) are used. Foods dropped by the
+    personalize filters (raw rice, dry noodles, ...) are not in `foods` and are skipped.
+    """
+    import knhanes_map
+    m = pd.read_csv(knhanes_map.SHEET, dtype={'n_fcode': str})
+    m = m[m.review.isin(['ok', 'changed']) & m.fdc_id.notna()]
+    key_of_fdc = dict(zip(foods.fdc_id.astype(int), foods.index))
+    code_to_key = {c: key_of_fdc[int(f)] for c, f in zip(m.n_fcode, m.fdc_id) if int(f) in key_of_fdc}
+    from common import CACHE
+    rc = pd.read_pickle(os.path.join(CACHE, 'knhanes', f'hn{str(year)[-2:]}_24rc_small.pkl'))
+    rc = rc[rc.age >= 19]
+    n_adults = rc.ID.nunique()
+    rc = rc.assign(food_key=rc.N_FCODE.map(code_to_key)).dropna(subset=['food_key'])
+    familiarity = rc.groupby('food_key').ID.nunique() / n_adults
+    eaten = rc.groupby('ID').food_key.agg(set).to_dict()
+    return familiarity.sort_values(ascending=False), eaten
+
+
 def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     """Methods A + C for every adult in KNHANES `year`.
 
+    Three Top-10 lists per person (`top10` column):
+      plain        best scores from every curated FDC food
+      diversified  the same pool with the diversity rule
+      korean       diversity rule, but only foods Korean adults eat (`korean_foods`)
+
+    Realism, measured against KNHANES itself rather than against the score:
+      familiar_share_mean  mean share of adults who ate a recommended food that day
+      korean_food_share    share of recommended foods that are in the Korean pool
+      ate_share_mean       share of a person's Top-10 that the person ate that day
+
     Writes only aggregates (KNHANES microdata must not be redistributed):
-    `personalize_knhanes.csv` (one row per E source and group) and
+    `personalize_knhanes.csv` (one row per E source, list type and group) and
     `personalize_knhanes_foods.csv` (most often recommended foods).
     """
     import toperr
     foods, per_serving = food_table()
     people = real_people(year)
+    familiarity, eaten = korean_foods(foods, year)
+    korean = set(familiarity.index)
     print(f'[1/3] foods {len(foods):,} × nutrients {per_serving.shape[1]}; '
-          f'KNHANES {year} adults {len(people):,}')
+          f'KNHANES {year} adults {len(people):,}; Korean pool {len(korean)} foods; '
+          f'recall days found {people.ID.isin(eaten.keys()).sum():,}')
     kegg_of = _kdris().dropna(subset=['kegg']).drop_duplicates('knhanes_var')
     kegg_of = dict(zip(kegg_of.knhanes_var, kegg_of.kegg)) | {'N_CHOL': 'C00187'}
     nut = [v for v in people.columns if v in kegg_of]
@@ -469,7 +510,7 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     rows, food_rows, after_of = [], [], {}
     for src in sources:
         w = e_weights(src, per_serving.columns)
-        tops, plain, rec = {}, {}, []
+        tops, plain, kor, rec = {}, {}, {}, []
         for i, p in people.iterrows():
             intake = p[nut]
             gap, excess, target, upper = person_needs(intake, p.sex, p.age)
@@ -484,11 +525,15 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
             before, after = gap_after(per_serving, top, intake_kegg, target)
             after_of[(i, 'diversified')] = after
             after_of[(i, 'plain')] = gap_after(per_serving, plain[i], intake_kegg, target)[1]
+            kpool = sc[(sc > 0) & sc.index.isin(korean)].nlargest(DIVERSIFY_POOL).index
+            kor[i] = diversify(kpool, foods.stem, foods.food_group)
+            after_of[(i, 'korean')] = (gap_after(per_serving, kor[i], intake_kegg, target)[1]
+                                       if kor[i] else before)
             viol = int((~allowed(per_serving.loc[top], p.cond, target, upper, room)).sum())
             rec.append((int(ok.sum()), before, after, viol))
         rec = pd.DataFrame(rec, columns=['candidates', 'before', 'after', 'viol'], index=people.index)
         # Sanity rules on the 300 most frequent Top-10 foods (toperr works per list).
-        for mode, lists_of in (('plain', plain), ('diversified', tops)):
+        for mode, lists_of in (('plain', plain), ('diversified', tops), ('korean', kor)):
             freq = pd.Series([f for t in lists_of.values() for f in t]).value_counts()
             res = foods.loc[freq.index[:300], ['fdc_id', 'food_name', 'food_group']].reset_index()
             flagged, _ = toperr.flag(res, K=len(res))
@@ -514,6 +559,13 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
                     'constraint_violations': int(r.viol.sum()),
                     'sanity_flagged_share': float(np.nanmean([np.mean([f in bad for f in t]) if t else np.nan for t in sub])),
                     'short_lists': int(sum(len(t) < TOP_K for t in sub)),
+                    'korean_food_share': float(np.nanmean(
+                        [np.mean([f in korean for f in t]) if t else np.nan for t in sub])),
+                    'familiar_share_mean': float(np.nanmean(
+                        [familiarity.reindex(t).fillna(0).mean() if t else np.nan for t in sub])),
+                    'ate_share_mean': float(np.nanmean(
+                        [np.mean([f in eaten.get(people.at[i, 'ID'], ()) for f in lists_of[i]])
+                         if lists_of[i] else np.nan for i in idx])),
                 })
             for k, c in freq.head(30).items():
                 food_rows.append({'e_source': src, 'top10': mode, 'food_name': foods.loc[k, 'food_name'],
@@ -529,7 +581,7 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     print('[3/3] most often recommended foods (share of people with the food in Top-10)')
     f = pd.DataFrame(food_rows)
     for src in sources:
-        for mode in ('plain', 'diversified'):
+        for mode in ('plain', 'diversified', 'korean'):
             print(f'  {src} / {mode}')
             print(f[(f.e_source == src) & (f.top10 == mode)].head(12).to_string(index=False))
     return t
