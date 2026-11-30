@@ -1676,6 +1676,17 @@ class PersonalizeTest(unittest.TestCase):
         self.assertEqual(out['water'], 100.0)             # no energy value: portion kept
         self.assertEqual(out['egg'], 50.0)                # under the cap: portion kept
 
+    def test_familiarity_bonus(self):
+        import personalize
+        sc = pd.Series({'common': 1.0, 'rare': 1.0, 'foreign': 1.2, 'useless': 0.0})
+        fam = pd.Series({'common': 0.40, 'rare': 0.01, 'useless': 0.90})
+        b = personalize.familiarity_bonus(sc, fam, 1.0)
+        self.assertEqual(b['common'], 2.0)                # capped at FAM_FULL: full bonus
+        self.assertAlmostEqual(b['rare'], 1.0 + 0.01 / personalize.FAM_FULL)
+        self.assertEqual(b['foreign'], 1.2)               # outside the Korean pool: no bonus
+        self.assertEqual(b['useless'], 0.0)               # fills no gap: stays at 0
+        self.assertTrue((personalize.familiarity_bonus(sc, fam, 0.0) == sc).all())
+
     def test_diversify_skips_repeated_stems_and_full_groups(self):
         import personalize
         names = {'a': 'Fish, salmon, raw', 'b': 'Fish, salmon, canned', 'c': 'Fish, carp, raw',

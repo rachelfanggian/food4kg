@@ -445,6 +445,21 @@ def pair_jaccard(tops, idx, rng, n=N_PAIRS):
     return float(np.median([jaccard(tops[i], tops[j]) for i, j in zip(a[keep], b[keep])]))
 
 
+# Familiarity bonus (a soft version of the Korean pool):
+#   blended(f) = score(f) * (1 + lambda * min(familiarity(f) / FAM_FULL, 1))
+# A food eaten by FAM_FULL of adults on the recall day (5%, about the median of the
+# Korean pool) gets the full bonus; foods outside the pool get none. A food that
+# fills no gap still scores 0, so the bonus never adds a useless food.
+FAM_FULL = 0.05
+BLEND_LAMBDAS = (0.5, 1.0, 2.0)
+
+
+def familiarity_bonus(score_s, familiarity, lam):
+    """Multiply scores by the familiarity bonus (see `FAM_FULL`)."""
+    f = familiarity.reindex(score_s.index).fillna(0.0)
+    return score_s * (1.0 + lam * (f / FAM_FULL).clip(upper=1.0))
+
+
 def korean_foods(foods, year=2024):
     """Foods Korean adults actually eat, from the reviewed KNHANES -> FDC map
     (`setup/knhanes_fdc_map.csv`, method D step 1).
@@ -478,6 +493,8 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
       plain        best scores from every curated FDC food
       diversified  the same pool with the diversity rule
       korean       diversity rule, but only foods Korean adults eat (`korean_foods`)
+      blend_<l>    diversity rule on all foods, scores times a familiarity bonus
+                   with weight l (`familiarity_bonus`, `BLEND_LAMBDAS`)
 
     Realism, measured against KNHANES itself rather than against the score:
       familiar_share_mean  mean share of adults who ate a recommended food that day
@@ -511,6 +528,7 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     for src in sources:
         w = e_weights(src, per_serving.columns)
         tops, plain, kor, rec = {}, {}, {}, []
+        blend = {lam: {} for lam in BLEND_LAMBDAS}
         for i, p in people.iterrows():
             intake = p[nut]
             gap, excess, target, upper = person_needs(intake, p.sex, p.age)
@@ -529,11 +547,17 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
             kor[i] = diversify(kpool, foods.stem, foods.food_group)
             after_of[(i, 'korean')] = (gap_after(per_serving, kor[i], intake_kegg, target)[1]
                                        if kor[i] else before)
+            for lam in BLEND_LAMBDAS:
+                b = familiarity_bonus(sc[sc > 0], familiarity, lam)
+                blend[lam][i] = diversify(b.nlargest(DIVERSIFY_POOL).index, foods.stem, foods.food_group)
+                after_of[(i, f'blend_{lam:g}')] = gap_after(per_serving, blend[lam][i], intake_kegg, target)[1]
             viol = int((~allowed(per_serving.loc[top], p.cond, target, upper, room)).sum())
             rec.append((int(ok.sum()), before, after, viol))
         rec = pd.DataFrame(rec, columns=['candidates', 'before', 'after', 'viol'], index=people.index)
         # Sanity rules on the 300 most frequent Top-10 foods (toperr works per list).
-        for mode, lists_of in (('plain', plain), ('diversified', tops), ('korean', kor)):
+        modes = [('plain', plain), ('diversified', tops), ('korean', kor)]
+        modes += [(f'blend_{lam:g}', blend[lam]) for lam in BLEND_LAMBDAS]
+        for mode, lists_of in modes:
             freq = pd.Series([f for t in lists_of.values() for f in t]).value_counts()
             res = foods.loc[freq.index[:300], ['fdc_id', 'food_name', 'food_group']].reset_index()
             flagged, _ = toperr.flag(res, K=len(res))
@@ -581,7 +605,7 @@ def run_real(sources=REAL_SOURCES, year=2024, seed=0):
     print('[3/3] most often recommended foods (share of people with the food in Top-10)')
     f = pd.DataFrame(food_rows)
     for src in sources:
-        for mode in ('plain', 'diversified', 'korean'):
+        for mode in ['plain', 'diversified', 'korean'] + [f'blend_{lam:g}' for lam in BLEND_LAMBDAS]:
             print(f'  {src} / {mode}')
             print(f[(f.e_source == src) & (f.top10 == mode)].head(12).to_string(index=False))
     return t

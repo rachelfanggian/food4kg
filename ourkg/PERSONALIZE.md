@@ -607,9 +607,38 @@ Every KNHANES 2024 adult (5,856; recall day found for 5,851):
 - Recall-day hits measure familiarity, not benefit: a food a person already ate
   is a realistic suggestion but not necessarily a needed one.
 
-Next (not done): a blend between the full FDC pool and the Korean pool (a
-familiarity bonus instead of a hard restriction) to keep variety; and the CF
-matrix of §4-D.
+### 2026-11-30 — Familiarity bonus instead of a hard Korean pool
+
+A soft version of the Korean pool: every curated food stays a candidate, and a
+food's score is multiplied by `1 + λ · min(familiarity / 5%, 1)` (`familiarity_bonus`;
+5% is about the median familiarity in the Korean pool). Foods outside the pool get
+no bonus, and a food that fills no gap stays at 0. λ = 0.5, 1, 2
+(`blend_0.5`, `blend_1`, `blend_2`), all with the diversity rule.
+
+KNHANES E, every 2024 adult:
+
+| | diversified (λ = 0) | blend_0.5 | blend_1 | blend_2 | Korean only |
+|---|---|---|---|---|---|
+| Recommended foods in the Korean pool | 2.8% | 29.7% | 50.2% | 68.0% | 100% |
+| Adults who ate a recommended food that day (mean) | 0.1% | 2.2% | 3.6% | 5.3% | 6.7% |
+| Top-10 foods the person ate that day | 0.1% | 1.4% | 2.6% | 4.1% | 5.9% |
+| Nutrients below target after Top-3 (median, before = 8) | 2 | 2 | 2 | 2 | 2 |
+| Distinct Top-10 lists | 4,387 | 4,295 | 3,480 | 2,827 | 2,198 |
+| Share of people given the most frequent food | 43% | 46% | 58% | 73% | 76% |
+| People with fewer than 10 foods | 46 | 46 | 46 | 46 | 322 |
+
+- **λ = 2 gets most of the familiarity of the Korean-only list** (5.3% vs 6.7%)
+  **without its short lists** (46 vs 322 people) and with more distinct lists
+  (2,827 vs 2,198). λ = 1 is a middle point: half the foods are Korean-pool
+  foods, and lists stay more varied.
+- Gap coverage and constraint violations do not change with λ.
+- With equal weights, Atlantic mackerel is in about 90% of lists at every λ ≥ 0.5:
+  under equal weights it fills the most gaps, so the dominance comes from the
+  weights, not from the pool.
+- Which λ is "right" cannot be read from KNHANES: familiarity and variety trade
+  off, and nothing here measures whether people would follow the list.
+
+Next (not done): the CF matrix of §4-D.
 
 ---
 
