@@ -57,10 +57,12 @@ class UnitTest(unittest.TestCase):
         self.assertAlmostEqual(common.UNIT_TO_G['MG'], 1e-3)
         self.assertAlmostEqual(common.UNIT_TO_G['UG'], 1e-6)
 
-    def test_iu_is_not_mass(self):
-        # IU 는 질량이 아니다. 값이 있다는 것이 "질량으로 쓰라" 는 뜻은 아니다 —
-        # build 는 질량 측정치가 있으면 그쪽을 쓴다. 여기서는 상수만 고정한다.
-        self.assertIn('IU', common.UNIT_TO_G)
+    def test_iu_is_not_in_mass_table(self):
+        # **옛 정책을 주장하던 시험이다.** IU 를 `UNIT_TO_G` 에 두고 있었는데
+        # 비타민마다 계수가 달라 단일 값으로 환산할 수 없다 — 빼고 `IU_TO_G` 로
+        # 옮겼다 (§58). 되돌아오면 D 가 40 배 과대가 된다.
+        self.assertNotIn('IU', common.UNIT_TO_G)
+        self.assertTrue(set(common.IU_TO_G))
 
 
 class NormKeyTest(unittest.TestCase):
@@ -418,8 +420,10 @@ class ModimedTest(unittest.TestCase):
             'score': [1.0, 0.9, -0.9, -1.0],
         })
         sc = self.analyze.modimed_score(f, 2)
-        # 키 이름이 `top{K}_처방군` 꼴이다 — 추측하지 않고 실제 키로 고정한다.
-        self.assertEqual(sc['top2_처방군'], 2)        # Top 2 가 채소 둘
+        # 키 이름이 `top{K}_prescribed` 꼴이다 — 추측하지 않고 실제 키로 고정한다.
+        # (한국어 `top{K}_처방군` 이었다. f-string 조립이라 §55 의 치환이 못 봤고
+        # `열 이름 ASCII` 검사가 CSV 에서 뒤늦게 잡았다.)
+        self.assertEqual(sc['top2_prescribed'], 2)    # Top 2 가 채소 둘
         self.assertEqual(sc['top2_extras'], 0)
         self.assertEqual(sc['bot2_extras'], 2)        # Bottom 2 가 과자 둘
         self.assertAlmostEqual(sc['modimed_auc_ref'], 1.0)   # 완전 분리
@@ -442,6 +446,17 @@ class ComplicationGateTest(unittest.TestCase):
     def setUp(self):
         import complication
         self.c = complication
+        # **순열 수를 묶는다.** `paper_eval` 이 실제 465 쌍에 기본 2,000 회를
+        # 돌려 이 클래스 하나가 **649 초**를 썼다(전체 시험이 2 초 -> 582 초).
+        # `COMP_PERM` 은 인수보다 우선하므로 여기서 걸면 모든 경로가 따른다.
+        self._perm = os.environ.get('COMP_PERM')
+        os.environ['COMP_PERM'] = '20'
+
+    def tearDown(self):
+        if self._perm is None:
+            os.environ.pop('COMP_PERM', None)
+        else:
+            os.environ['COMP_PERM'] = self._perm
 
     def test_nested_sets_detected(self):
         # 한 질환이 universe 전체를 갖는다 — 모든 쌍에서 자동 통과한다.
@@ -469,7 +484,10 @@ class ComplicationGateTest(unittest.TestCase):
         # 9 개를 공유하면 우연이 아니고, 안 겹치는 쌍은 p=1 이어야 한다.
         sets = {'A': set(range(10)), 'B': set(range(1, 11)),
                 'C': set(range(50, 60)), 'D': set(range(90, 100))}
-        h = self.c.hypergeom(sets)
+        # **순열 수를 줄여 부른다.** 기본 2,000 회는 3 분이 걸려 시험 전체가
+        # 2 초 -> 582 초가 됐다(커밋 훅이 그만큼 느려진다). 이 시험이 보는 것은
+        # 초기하 쪽이라 순열은 최소로 둔다.
+        h = self.c.hypergeom(sets, n_perm=20)
         ab = h[(h.a == 'A') & (h.b == 'B')].iloc[0]
         self.assertEqual(ab['shared'], 9)
         self.assertLess(ab['p'], 1e-4)
@@ -554,6 +572,87 @@ class SignAgreeTest(unittest.TestCase):
                            common.mdes(209, 0.05, p0=0.5))
 
 
+class CurveballTest(unittest.TestCase):
+    """차수 보존 무작위화 (§57) — **주변분포가 보존되는지**가 전부다."""
+
+    def _m(self):
+        import numpy as np
+        rng = np.random.default_rng(0)
+        return rng.random((8, 40)) > 0.6
+
+    def test_margins_preserved(self):
+        import complication as c
+        M = self._m()
+        X = c.curveball(M, n_swap=2000, seed=1)
+        self.assertTrue((M.sum(1) == X.sum(1)).all(), '행 합(질환별 균 수)')
+        self.assertTrue((M.sum(0) == X.sum(0)).all(), '열 합(균별 출현 질환 수)')
+
+    def test_it_actually_shuffles(self):
+        # 보존만 하고 아무것도 안 섞으면 귀무가 관측과 같아진다.
+        import complication as c
+        M = self._m()
+        X = c.curveball(M, n_swap=2000, seed=1)
+        self.assertGreater(float((M != X).mean()), 0.01)
+
+    def test_degree_null_is_stricter_than_hypergeom(self):
+        # 차수가 치우친 데이터에서 초기하는 기대값을 낮게 본다 — 실제 산출물로.
+        import os as _os
+        p = common.outp('complication_hypergeom_curated.csv')
+        if not _os.path.exists(p):
+            self.skipTest('합병증 표가 없다')
+        t = pd.read_csv(p)
+        if 'q_degree' not in t:
+            self.skipTest('차수 보존 열이 없다 — complication.py 를 다시 돌려라')
+        self.assertLess(int((t.q_degree < 0.05).sum()),
+                        int((t.q < 0.05).sum()))
+        self.assertGreater(float(t.expected_degree.median()),
+                           float(t.expected.median()))
+
+
+class IuAndLimitTest(unittest.TestCase):
+    """IU 환산과 물리적 상한 (§58·§59)."""
+
+    def test_iu_not_in_unit_table(self):
+        # 단일 계수로 두면 D 는 40 배 과대, E 는 670 배 과소가 된다.
+        self.assertNotIn('IU', common.UNIT_TO_G)
+        self.assertEqual(set(common.UNIT_TO_G), {'G', 'MG', 'UG'})
+
+    def test_iu_factors_are_per_nutrient(self):
+        # 1 IU: A 0.3 µg · D 0.025 µg · E 0.67 mg
+        self.assertEqual(common.IU_TO_G[1104], 3e-7)
+        self.assertEqual(common.IU_TO_G[1110], 2.5e-8)
+        self.assertEqual(common.IU_TO_G[1124], 6.7e-4)
+        # 셋이 서로 달라야 한다 — 같아지면 단일 계수로 되돌아간 것이다
+        self.assertEqual(len(set(common.IU_TO_G.values())), 3)
+
+    def test_limit_is_per_100g(self):
+        # **100 배 틀렸던 자리.** amount_g 는 100 g 당 그램이다.
+        src = open(os.path.join(_chk.HERE, 'build.py'), encoding='utf-8').read()
+        self.assertIn('_LIMIT = 100.0', src)
+        self.assertNotIn('_imp = fn[' + "'amount_g'] > 1.0", src)
+
+    def test_no_value_above_limit_in_outputs(self):
+        import os as _os
+        p = common.outp('food_compound_long.csv')
+        if not _os.path.exists(p):
+            self.skipTest('food_compound_long.csv 없음')
+        d = pd.read_csv(p)
+        self.assertEqual(int((d.amount_g > 100.0).sum()), 0)
+
+    def test_vitamin_d_within_physiological_range(self):
+        # 40 배 과대였을 때 상한 초과가 8.5% 였다. 1% 아래여야 한다.
+        import os as _os
+        p = common.outp('food_compound_long.csv')
+        if not _os.path.exists(p):
+            self.skipTest('food_compound_long.csv 없음')
+        d = pd.read_csv(p)
+        vd = d[d.kegg == 'C05443'].amount_g
+        if not len(vd):
+            self.skipTest('비타민 D 가 없다')
+        # 강화식품을 감안한 느슨한 상한 2.5 mg/100g = 2.5e-3 (100g 당 그램)
+        self.assertLess(float((vd > 2.5e-3).mean()), 0.01)
+
+
 class OutLayoutTest(unittest.TestCase):
     """산출물 배치 (`common.OUT_SUB` · `outp`) — §54."""
 
@@ -623,7 +722,7 @@ class UnitGuardTest(unittest.TestCase):
     def test_unit_table_is_mass_only(self):
         # IU 는 질량이 아니지만 **비타민 D 1 IU = 0.025 µg** 같은 환산이 있어
         # 표에 둔다. 그 외에 질량 아닌 단위가 들어오면 안 된다.
-        self.assertEqual(set(common.UNIT_TO_G), {'G', 'MG', 'UG', 'IU'})
+        self.assertEqual(set(common.UNIT_TO_G), {'G', 'MG', 'UG'})
         self.assertEqual(common.UNIT_TO_G['G'], 1.0)
         self.assertEqual(common.UNIT_TO_G['MG'], 1e-3)
 
@@ -904,10 +1003,10 @@ class MdesTest(unittest.TestCase):
         for claim, g in t.groupby('claim'):
             if claim == '미생물 축 부호일치':
                 self.assertTrue((g['n_tests_adj'] > 1).all(), claim)
-                self.assertTrue((g['bound_adj'] > g['bound_a05']).all())
+                self.assertTrue((g['bound_adj'] > g['bound_raw']).all())
             else:
                 self.assertTrue((g['n_tests_adj'] == 1).all(), claim)
-                self.assertTrue((g['bound_adj'] == g['bound_a05']).all())
+                self.assertTrue((g['bound_adj'] == g['bound_raw']).all())
 
     def test_detected_effect_is_not_called_excluded(self):
         # 유의한 관측에 "배제된다" 를 붙이면 거짓말이 된다. lift 는 p=0.0068 이다.

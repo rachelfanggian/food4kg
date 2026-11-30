@@ -227,7 +227,7 @@ def run(name):
             'MMD_extras': sc.get('top30_extras'),
             'auc_ref': sc.get('modimed_auc_ref'),
             'rho_prescribed': sc.get('modimed_rho_prescribed'),
-            'rho_상위': sc.get(f"modimed_rho_상위{os.environ.get('MODIMED_RHO_TOP', '0')}"),
+            'rho_top': sc.get(f"modimed_rho_top{os.environ.get('MODIMED_RHO_TOP', '0')}"),
             'top1': str(top.iloc[0].food_name)[:38]})
     t = pd.DataFrame(rows).dropna(axis=1, how='all')
     t.to_csv(outp(path), index=False)

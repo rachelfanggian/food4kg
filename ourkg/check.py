@@ -188,13 +188,18 @@ def check_units():
         # 매핑이 아니다(Energy 는 0 으로 적혀 있다).
         d = d[d[col].astype(str).str.startswith('C')]
         ids |= set(d['nutrient_id'].dropna().astype(int))
-    bad = {i: u.get(i) for i in ids if u.get(i) not in common.UNIT_TO_G}
+    # IU 는 비타민마다 계수가 달라 `UNIT_TO_G` 에 없다 — `IU_TO_G` 에 그
+    # 영양소의 계수가 있어야 통과다 (§58). 단일 계수로 두면 D 는 40 배
+    # 과대, E 는 670 배 과소가 된다.
+    bad = {i: u.get(i) for i in ids
+           if u.get(i) not in common.UNIT_TO_G
+           and not (u.get(i) == 'IU' and i in common.IU_TO_G)}
     _say('FAIL' if bad else 'PASS', '영양소 단위 매핑',
          '질량이 아닌 단위: ' + ', '.join(
              f'{i} {nm.get(i)!r} {v!r}' for i, v in sorted(bad.items())[:6])
          if bad else
-         f'KEGG 매핑된 영양소 {len(ids)} 전부 UNIT_TO_G 로 환산된다 '
-         f'({sorted(common.UNIT_TO_G)})')
+         f'KEGG 매핑된 영양소 {len(ids)} 전부 환산된다 '
+         f'({sorted(common.UNIT_TO_G)} + IU {len(common.IU_TO_G)} 영양소)')
 
 
 # ----------------------------------------------------------- 3. 분기 등록
