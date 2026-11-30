@@ -1,0 +1,61 @@
+e_source,food_name,food_group,share_of_people,sanity_flag
+equal,"Soybeans, green, raw",Vegetables and Vegetable Products,0.6388319672131147,False
+equal,"Radishes, oriental, dried",Vegetables and Vegetable Products,0.4327185792349727,False
+equal,"Cheese, paneer",Dairy and Egg Products,0.34135928961748635,False
+equal,"Seaweed, agar, dried",Vegetables and Vegetable Products,0.27066256830601093,False
+equal,"Rice bran, crude",Cereal Grains and Pasta,0.26793032786885246,False
+equal,"Wheat germ, crude",Cereal Grains and Pasta,0.2657103825136612,False
+equal,"Fish, salmon, chum, canned, drained solids with bone",Finfish and Shellfish Products,0.2610997267759563,False
+equal,"Lamb, variety meats and by-products, liver, cooked, pan-fried","Lamb, Veal, and Game Products",0.25221994535519127,True
+equal,"Oatmeal, NFS",Breakfast Cereals,0.2503415300546448,False
+equal,"Fish, salmon, pink, canned, total can contents",Finfish and Shellfish Products,0.23275273224043716,False
+equal,"Fish, salmon, pink, canned, drained solids",Finfish and Shellfish Products,0.22045765027322403,False
+equal,"Mushrooms, brown, italian, or crimini, exposed to ultraviolet light, raw",Vegetables and Vegetable Products,0.21994535519125682,False
+equal,"Fish, salmon, Atlantic, farmed, raw",Finfish and Shellfish Products,0.21721311475409835,False
+equal,"Fish, mackerel, Pacific and jack, mixed species, raw",Finfish and Shellfish Products,0.20543032786885246,False
+equal,"Mustard spinach, (tendergreen), raw",Vegetables and Vegetable Products,0.19415983606557377,False
+equal,"Fish, salmon, sockeye, canned, drained solids",Finfish and Shellfish Products,0.1600068306010929,False
+equal,"Fish, salmon, coho, wild, raw",Finfish and Shellfish Products,0.1567622950819672,False
+equal,"Mushrooms, portabella, exposed to ultraviolet light, raw",Vegetables and Vegetable Products,0.1567622950819672,False
+equal,"Salmon, sockeye, canned, total can contents",Finfish and Shellfish Products,0.14805327868852458,False
+equal,"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,0.1448087431693989,False
+equal,"Fish, salmon, raw",Finfish and Shellfish Products,0.12790300546448088,False
+equal,"Fish, snapper, mixed species, raw",Finfish and Shellfish Products,0.12636612021857924,False
+equal,"Fish, salmon, steamed",Finfish and Shellfish Products,0.12346311475409837,False
+equal,"Veal, variety meats and by-products, liver, raw","Lamb, Veal, and Game Products",0.11936475409836066,False
+equal,"Soybeans, mature seeds, roasted, no salt added",Legumes and Legume Products,0.11799863387978142,False
+equal,"Mustard spinach, (tendergreen), cooked, boiled, drained, without salt",Vegetables and Vegetable Products,0.11441256830601093,False
+equal,"Collards, raw",Vegetables and Vegetable Products,0.11099726775956284,False
+equal,"Fish, trout, rainbow, farmed, raw",Finfish and Shellfish Products,0.10758196721311475,False
+equal,"Brussels sprouts, frozen, unprepared",Vegetables and Vegetable Products,0.10502049180327869,False
+equal,"Fish, catfish, channel, wild, raw",Finfish and Shellfish Products,0.10484972677595629,False
+knhanes,"Soybeans, green, raw",Vegetables and Vegetable Products,0.6924521857923497,False
+knhanes,"Soybeans, mature seeds, roasted, no salt added",Legumes and Legume Products,0.5968237704918032,False
+knhanes,"Peanuts, raw",Legumes and Legume Products,0.5828210382513661,False
+knhanes,"Rice bran, crude",Cereal Grains and Pasta,0.5819672131147541,False
+knhanes,"Wheat germ, crude",Cereal Grains and Pasta,0.5662568306010929,False
+knhanes,"Soybeans, mature seeds, roasted, salted",Legumes and Legume Products,0.45184426229508196,False
+knhanes,"Radishes, oriental, dried",Vegetables and Vegetable Products,0.44040300546448086,False
+knhanes,"Lamb, variety meats and by-products, liver, cooked, pan-fried","Lamb, Veal, and Game Products",0.3676571038251366,True
+knhanes,"Seaweed, agar, dried",Vegetables and Vegetable Products,0.3468237704918033,False
+knhanes,"Wheat, durum",Cereal Grains and Pasta,0.3077185792349727,True
+knhanes,"Veal, variety meats and by-products, liver, raw","Lamb, Veal, and Game Products",0.2863729508196721,False
+knhanes,"Brussels sprouts, frozen, unprepared",Vegetables and Vegetable Products,0.16888661202185792,False
+knhanes,"Mustard spinach, (tendergreen), raw",Vegetables and Vegetable Products,0.16273907103825136,False
+knhanes,"Oatmeal, NFS",Breakfast Cereals,0.1364412568306011,False
+knhanes,"Cowpeas (blackeyes), immature seeds, frozen, unprepared",Vegetables and Vegetable Products,0.12995218579234974,False
+knhanes,Papad,Legumes and Legume Products,0.1294398907103825,False
+knhanes,"Wild rice, raw",Cereal Grains and Pasta,0.1094603825136612,False
+knhanes,"Guavas, common, raw",Fruits and Fruit Juices,0.10058060109289617,False
+knhanes,"Oranges, raw, with peel",Fruits and Fruit Juices,0.0976775956284153,False
+knhanes,"Vinespinach, (basella), raw",Vegetables and Vegetable Products,0.09135928961748634,False
+knhanes,"Mushrooms, brown, italian, or crimini, exposed to ultraviolet light, raw",Vegetables and Vegetable Products,0.0898224043715847,False
+knhanes,"Rose Hips, wild (Northern Plains Indians)",American Indian/Alaska Native Foods,0.08896857923497267,False
+knhanes,"Mushrooms, portabella, exposed to ultraviolet light, raw",Vegetables and Vegetable Products,0.08657786885245902,False
+knhanes,"Currants, european black, raw",Fruits and Fruit Juices,0.07667349726775956,False
+knhanes,"Mushrooms, portabella, exposed to ultraviolet light, grilled",Vegetables and Vegetable Products,0.0706967213114754,False
+knhanes,"Collards, raw",Vegetables and Vegetable Products,0.06915983606557377,False
+knhanes,"Guava, raw",Fruits and Fruit Juices,0.06762295081967214,False
+knhanes,"Peppers, sweet, red, raw",Vegetables and Vegetable Products,0.06745218579234973,False
+knhanes,"Broccoli, frozen, spears, unprepared (Includes foods for USDA's Food Distribution Program)",Vegetables and Vegetable Products,0.0662568306010929,False
+knhanes,"Peppers, sweet, yellow, raw",Vegetables and Vegetable Products,0.06506147540983606,False

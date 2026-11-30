@@ -371,15 +371,18 @@ scaled and health flags are set by hand. Output: `out/analysis/personalize_profi
 
 | Check (§6) | Result |
 |---|---|
-| Individuality (median Top-10 Jaccard between profiles) | 0.00–0.42; lists differ, CKD most |
+| Individuality (median Top-10 Jaccard between profiles) | 0.00–0.38; lists differ, CKD most |
 | Constraint violations | 0 in every run |
-| Sanity errors in Top-10 (`toperr` rules) | 0–2, all ModiMedDiet "extras" |
-| Nutrients below target after adding the Top-3 | 9–12 → 0–5 |
+| Sanity errors in Top-10 (`toperr` rules) | 0–4, all ModiMedDiet "extras" (fast-food sandwiches, organ meat) |
+| Nutrients below target after adding the Top-3 | 6–12 → 0–5 |
 | Same profile, KNHANES vs equal weights | 1–7 of 10 foods shared |
 
 - The lists are now mostly soybeans, fish, leafy greens, nuts, wheat germ and liver.
-  **Fortified products still get in** (enriched cereal, vitamin-fortified peanut
-  butter, protein drinks): they are not caught by the name rules.
+- The first version let **fortified products** in (enriched ready-to-eat cereal,
+  vitamin-fortified peanut butter, protein drinks). `FORTIFIED` now drops them,
+  together with cold breakfast cereals as a group (most are fortified without
+  saying so). Flours, uncooked rice/lentils, fish oil and juice concentrates are
+  dropped by `NOT_AS_EATEN`. Numbers in the table are after these filters.
 - The "gap reduction" check is **close to circular**: the method picks foods that
   fill gaps, so it almost always passes. It shows the code works, not that the
   recommendation is good.
@@ -391,6 +394,37 @@ scaled and health flags are set by hand. Output: `out/analysis/personalize_profi
 almost the same as "foods that fill the nutrients you lack", and little of the
 depression axis remains. Choose the `E` source **by measurement** as §8 says, and
 always report equal weights as a control.
+
+### 2026-11-30 — Methods A + C on every KNHANES 2024 adult (`personalize.py real`)
+
+5,856 adults (19+, complete recall-day intake). Health flags from exam values:
+hypertension 866, diabetes 729, dyslipidemia 1,059, CKD 173, none 3,642. PHQ-9 ≥ 10:
+234. Only aggregates are written (`personalize_knhanes.csv`,
+`personalize_knhanes_foods.csv`); per-person lists are not saved, since KNHANES
+microdata may not be redistributed. Counts are unweighted (`wt_tot` not used).
+
+| Check | Equal weights | KNHANES E |
+|---|---|---|
+| Distinct Top-10 lists | 3,760 of 5,856 | 2,773 of 5,856 |
+| Median Jaccard, random pairs | 0.05 | 0.11 |
+| Constraint violations | 0 | 0 |
+| Top-10 foods hit by a `toperr` rule | 8.7% | 8.9% |
+| Nutrients below target, before → after Top-3 (median) | 8 → 1 | 8 → 1 |
+| Most frequent food (share of people) | green soybeans 64% | green soybeans 69% |
+
+- **Lists are personal, but a few foods dominate.** Almost every list is unique,
+  yet green soybeans, dried oriental radish, rice bran, wheat germ, roasted
+  soybeans and peanuts appear in 25–69% of lists. These foods are dense in many
+  KDRI nutrients at once, so they fill most gaps for most people.
+- **KNHANES E makes lists less personal** than equal weights (fewer distinct lists,
+  higher overlap): its weights favour the same few nutrients for everyone.
+- Method C shrinks the candidate pool most for CKD (median 6,464 of 11,190 foods,
+  after the potassium and phosphorus limits); people in the CKD group get more
+  similar lists to each other (median Jaccard 0.18 with equal weights).
+- **Dried foods are still a problem.** Dried radish and dried agar are scored on
+  the dried weight of an FDC portion, which overstates what one eats.
+- PHQ-9 ≥ 10 people get lists like everyone else; with one recall day and no
+  follow-up, KNHANES cannot tell whether the lists would help mood (§6).
 
 ---
 

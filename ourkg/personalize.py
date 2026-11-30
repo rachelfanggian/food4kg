@@ -1,6 +1,7 @@
 """Personalized food recommendation: methods A (gap × E) and C (health constraints).
 
     python3 ourkg/personalize.py                 # 5 virtual profiles, every E source
+    python3 ourkg/personalize.py real            # every KNHANES 2024 adult, aggregates only
     PERSONALIZE_E=knhanes python3 ourkg/personalize.py
 
 Plan: `PERSONALIZE.md` §4–§7. This is the **virtual-profile gate** of §7: if the
@@ -28,6 +29,7 @@ Method C removes foods that break a person's health limits before ranking (§4-C
 Limits use KDRI values and our own per-serving shares (`SERVING_SHARE`), not KG
 inference (§18).
 """
+import functools
 import os
 import sys
 
@@ -52,9 +54,21 @@ E_SOURCES = ('equal', 'knhanes', 'nhanes', 'promenda')
 MAX_PORTION_G = 500
 # Foods that are not eaten in this form. `toperr.POWDER` covers powders and
 # supplements; the first run also surfaced dry raw legumes (eaten cooked),
-# defatted meals, fortified "formulated bars" and frozen concentrates.
+# defatted meals, fortified "formulated bars" and frozen concentrates; the second
+# run surfaced flours, cornmeal and fish oil, which are ingredients or supplements.
 NOT_AS_EATEN = (r'mature seeds, raw|meal, defatted|formulated bar|'
-                r'dry, not reconstituted|frozen concentrate|, dry\b|dehydrated')
+                r'not reconstituted|frozen concentrate|, dry\b|dehydrated|'
+                r'juice concentrate|\buncooked\b|^Rice, .*\braw\b|^Lentils, .*\braw\b|'
+                r'^(?:Soy )?flour\b|^(?:Cornmeal|Fish oil|Leavening|Yeast extract)\b')
+# Fortified products. Their vitamin and mineral amounts are added by the maker, so
+# they fill every gap at once and push whole foods out (second run: enriched
+# ready-to-eat cereal, fortified peanut butter, protein drinks in most Top-10s).
+# Cold breakfast cereals are dropped as a group because most are fortified even
+# when the name does not say so; cooked cereals ("Cereals, oats, ...") stay.
+FORTIFIED = (r'fortified|vitamins? and minerals?|with added (?:vitamin|calcium|nutrient)|'
+             r'nutrition(?:al)? (?:shake|drink|bar)|meal replacement|protein (?:drink|shake)|'
+             r'Muscle Milk|\bBoost\b|\bEnsure\b|\bGlucerna\b|SLIM-FAST|'
+             r'^Cereals ready-to-eat|^Cereal, ')
 
 
 def serving_grams(foods):
@@ -84,7 +98,8 @@ def food_table():
     foods = foods[foods.data_type.isin(CURATED) & (foods.food_group != 'Baby Foods')]
     name = foods.food_name.astype(str)
     foods = foods[~name.str.contains(toperr.POWDER, case=False, regex=True)
-                  & ~name.str.contains(NOT_AS_EATEN, case=False, regex=True)]
+                  & ~name.str.contains(NOT_AS_EATEN, case=False, regex=True)
+                  & ~name.str.contains(FORTIFIED, case=False, regex=True)]
     kd = knhanes.kdris().dropna(subset=['kegg']).drop_duplicates('kegg')
     unit = dict(zip(kd.kegg, kd.unit))
     unit['C00187'] = 'mg'                                   # cholesterol limit is mg/day
@@ -170,10 +185,26 @@ def e_weights(source, kegg_codes):
     return e.reindex(kegg_codes).fillna(0.0)
 
 
+@functools.lru_cache(maxsize=None)
+def _kdris():
+    return knhanes.kdris()
+
+
+@functools.lru_cache(maxsize=None)
+def _chol_limit():
+    lim = pd.read_csv(knhanes.KDRIS.replace('kdris.csv', 'kdris_limits.csv'))
+    return float(lim[lim.nutrient == 'cholesterol'].value.iloc[0])
+
+
+@functools.lru_cache(maxsize=None)
+def _requirement(sex, age):
+    return knhanes.requirement(_kdris(), sex, age)
+
+
 def person_needs(intake, sex, age):
     """gap per target nutrient and excess per limited nutrient, both keyed by KEGG."""
-    kd = knhanes.kdris()
-    req = knhanes.requirement(kd, sex, age)
+    kd = _kdris()
+    req = _requirement(int(sex), int(age))
     kegg = kd.dropna(subset=['kegg']).drop_duplicates('knhanes_var').set_index('knhanes_var').kegg
     gap, excess, target, upper = {}, {}, {}, {}
     for var, k in kegg.items():
@@ -186,8 +217,7 @@ def person_needs(intake, sex, age):
             continue
         target[k] = t
         gap[k] = float(np.clip((t - x) / t, 0, 1))
-    lim = pd.read_csv(knhanes.KDRIS.replace('kdris.csv', 'kdris_limits.csv'))
-    chol = lim[lim.nutrient == 'cholesterol'].value.iloc[0]
+    chol = _chol_limit()
     if pd.notna(intake.get('N_CHOL')):
         upper['C00187'] = chol
         excess['C00187'] = float(np.clip((intake['N_CHOL'] - chol) / chol, 0, 1))
@@ -281,6 +311,119 @@ def run(sources=E_SOURCES):
     return t, tops
 
 
+# ---------------------------------------------------------------- real people
+EXAM = ('HE_sbp', 'HE_dbp', 'HE_glu', 'HE_HbA1c', 'HE_chol', 'HE_TG', 'HE_crea')
+REAL_SOURCES = ('equal', 'knhanes')
+N_PAIRS = 5000
+
+
+def real_people(year=2024):
+    """KNHANES adults with a complete recall-day intake for every KDRI nutrient.
+
+    Health flags (column `cond`; `flags` is a pandas attribute) come from exam values (`conditions`); a missing exam value gives
+    no flag, so flags are a lower bound. PHQ-9 is kept for subgroup summaries only.
+    """
+    d = knhanes.load(year).copy()
+    nut = list(_kdris().knhanes_var.unique()) + ['N_CHOL']
+    for c in nut + list(EXAM) + ['age', 'sex', 'N_EN']:
+        d[c] = pd.to_numeric(d[c], errors='coerce')
+    d = d[(d.age >= 19) & (d.N_EN > 0)].dropna(subset=nut).copy()
+    d['phq9'] = knhanes.phq9(d)
+    d['cond'] = [conditions(r) for r in d[list(EXAM) + ['age', 'sex']].to_dict('records')]
+    return d[['ID', 'sex', 'age', 'phq9', 'cond'] + nut].reset_index(drop=True)
+
+
+def pair_jaccard(tops, idx, rng, n=N_PAIRS):
+    """Median Jaccard of Top-K lists over random pairs drawn from `idx`."""
+    idx = np.asarray(idx)
+    if len(idx) < 2:
+        return np.nan
+    a, b = rng.choice(idx, n), rng.choice(idx, n)
+    keep = a != b
+    return float(np.median([jaccard(tops[i], tops[j]) for i, j in zip(a[keep], b[keep])]))
+
+
+def run_real(sources=REAL_SOURCES, year=2024, seed=0):
+    """Methods A + C for every adult in KNHANES `year`.
+
+    Writes only aggregates (KNHANES microdata must not be redistributed):
+    `personalize_knhanes.csv` (one row per E source and group) and
+    `personalize_knhanes_foods.csv` (most often recommended foods).
+    """
+    import toperr
+    foods, per_serving = food_table()
+    people = real_people(year)
+    print(f'[1/3] foods {len(foods):,} × nutrients {per_serving.shape[1]}; '
+          f'KNHANES {year} adults {len(people):,}')
+    kegg_of = _kdris().dropna(subset=['kegg']).drop_duplicates('knhanes_var')
+    kegg_of = dict(zip(kegg_of.knhanes_var, kegg_of.kegg)) | {'N_CHOL': 'C00187'}
+    nut = [v for v in people.columns if v in kegg_of]
+    groups = {
+        'all': people.index,
+        'no_flag': people.index[people.cond.map(len) == 0],
+        **{f: people.index[people.cond.map(lambda x, f=f: f in x)]
+           for f in ('hypertension', 'diabetes', 'dyslipidemia', 'ckd')},
+        'phq9_ge10': people.index[people.phq9 >= 10],
+        'phq9_lt10': people.index[people.phq9 < 10],
+    }
+    rows, food_rows = [], []
+    for src in sources:
+        w = e_weights(src, per_serving.columns)
+        tops, rec = {}, []
+        for i, p in people.iterrows():
+            intake = p[nut]
+            gap, excess, target, upper = person_needs(intake, p.sex, p.age)
+            ok = allowed(per_serving, p.cond, target, upper)
+            sc = score(per_serving[ok], gap, excess, target, upper, w)
+            top = list(sc.nlargest(TOP_K).index)
+            tops[i] = top
+            intake_kegg = pd.Series({kegg_of[v]: x for v, x in intake.items()})
+            before, after = gap_after(per_serving, top, intake_kegg, target)
+            viol = int((~allowed(per_serving.loc[top], p.cond, target, upper)).sum())
+            rec.append((int(ok.sum()), before, after, viol))
+        rec = pd.DataFrame(rec, columns=['candidates', 'before', 'after', 'viol'], index=people.index)
+        # Sanity rules on the 300 most frequent Top-10 foods (toperr works per list).
+        freq = pd.Series([f for t in tops.values() for f in t]).value_counts()
+        res = foods.loc[freq.index[:300], ['fdc_id', 'food_name', 'food_group']].reset_index()
+        flagged, _ = toperr.flag(res, K=len(res))
+        bad = set(flagged.food_key[flagged['오류']])         # column '오류' = any rule
+        rng = np.random.default_rng(seed)
+        for g, idx in groups.items():
+            if len(idx) == 0:
+                continue
+            r = rec.loc[idx]
+            lists = {tuple(sorted(tops[i])) for i in idx}
+            rows.append({
+                'e_source': src, 'group': g, 'n': len(idx),
+                'distinct_top10': len(lists),
+                'jaccard_median': pair_jaccard(tops, idx, rng),
+                'candidates_median': float(r.candidates.median()),
+                'below_target_before_median': float(r.before.median()),
+                'below_target_after_top3_median': float(r.after.median()),
+                'constraint_violations': int(r.viol.sum()),
+                'sanity_flagged_share': float(np.mean([np.mean([f in bad for f in tops[i]]) for i in idx])),
+            })
+        for k, c in freq.head(30).items():
+            food_rows.append({'e_source': src, 'food_name': foods.loc[k, 'food_name'],
+                              'food_group': foods.loc[k, 'food_group'],
+                              'share_of_people': c / len(people), 'sanity_flag': k in bad})
+        print(f'    {src}: done')
+    t = pd.DataFrame(rows)
+    t.to_csv(outp('personalize_knhanes.csv'), index=False)
+    pd.DataFrame(food_rows).to_csv(outp('personalize_knhanes_foods.csv'), index=False)
+    print('[2/3] per E source and group')
+    print(t.to_string(index=False))
+    print('[3/3] most often recommended foods (share of people with the food in Top-10)')
+    f = pd.DataFrame(food_rows)
+    for src in sources:
+        print(f'  {src}')
+        print(f[f.e_source == src].head(15).to_string(index=False))
+    return t
+
+
 if __name__ == '__main__':
     src = os.environ.get('PERSONALIZE_E')
-    run((src,) if src else E_SOURCES)
+    if sys.argv[1:] == ['real']:
+        run_real((src,) if src else REAL_SOURCES)
+    else:
+        run((src,) if src else E_SOURCES)

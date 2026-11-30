@@ -1663,6 +1663,30 @@ class PersonalizeTest(unittest.TestCase):
         for name in ('Beans, navy, mature seeds, cooked, boiled', 'Milk, whole', 'Salmon, raw'):
             self.assertFalse(rx.search(name), name)
 
+    def test_fortified_filter(self):
+        import personalize
+        rx = re.compile(personalize.FORTIFIED, re.I)
+        for name in ('Cereals ready-to-eat, RALSTON Enriched Wheat Bran flakes',
+                     'Peanut butter, smooth, vitamin and mineral fortified',
+                     'Beverages, CYTOSPORT, Muscle Milk, ready-to-drink',
+                     'Beverages, NESTLE, Boost plus, nutritional drink',
+                     'Soymilk, chocolate, with added calcium, vitamins A and D'):
+            self.assertTrue(rx.search(name), name)
+        for name in ('Cereals, oats, regular and quick, cooked with water', 'Peanut butter, smooth',
+                     'Soybeans, green, raw', 'Rice, white, enriched, cooked'):
+            self.assertFalse(rx.search(name), name)
+
+    def test_ingredient_filter(self):
+        import personalize
+        rx = re.compile(personalize.NOT_AS_EATEN, re.I)
+        for name in ('Flour, soy, defatted', 'Soy flour, full-fat, roasted', 'Fish oil, cod liver',
+                     'Quinoa, uncooked', 'Lentils, pink or red, raw',
+                     'Orange juice, 100%, frozen, not reconstituted'):
+            self.assertTrue(rx.search(name), name)
+        for name in ('Tortillas, ready-to-bake or -fry, flour', 'Lentils, mature seeds, cooked, boiled',
+                     'Rice, white, long-grain, cooked'):
+            self.assertFalse(rx.search(name), name)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2 if '-v' in sys.argv else 1)
