@@ -1609,5 +1609,60 @@ class KnhanesTest(unittest.TestCase):
         self.assertEqual(len(set(knhanes.NUT2KEGG.values())), len(knhanes.NUT2KEGG))
 
 
+class PersonalizeTest(unittest.TestCase):
+    """Rules of methods A and C that would still give a plausible-looking list if broken."""
+
+    def test_egfr_ckd_epi_2021(self):
+        import personalize
+        self.assertAlmostEqual(personalize.egfr(1.0, 60, False), 86.2, delta=0.5)
+        self.assertGreater(personalize.egfr(0.7, 30, True), personalize.egfr(1.5, 30, True))
+
+    def test_conditions_from_exam_values(self):
+        import personalize
+        row = {'HE_sbp': 150, 'HE_dbp': 80, 'HE_glu': 100, 'HE_HbA1c': 6.8,
+               'HE_chol': 180, 'HE_TG': 120, 'HE_crea': 2.5, 'age': 70, 'sex': 1}
+        self.assertEqual(personalize.conditions(row), {'hypertension', 'diabetes', 'ckd'})
+        self.assertEqual(personalize.conditions({'age': 30, 'sex': 2}), set())
+
+    def test_score_rewards_gap_and_penalizes_excess(self):
+        import personalize
+        ps = pd.DataFrame({'A': [50.0, 0.0, 50.0], 'S': [0.0, 0.0, 2000.0]}, index=['f', 'g', 'h'])
+        gap, excess = pd.Series({'A': 0.5}), pd.Series({'S': 1.0})
+        target, upper = pd.Series({'A': 100.0}), pd.Series({'S': 2000.0})
+        s = personalize.score(ps, gap, excess, target, upper, pd.Series({'A': 1.0}))
+        self.assertEqual(s['f'], 0.25)          # half of target × half missing
+        self.assertEqual(s['g'], 0.0)
+        self.assertLess(s['h'], s['f'])          # same benefit, but over the sodium limit
+
+    def test_cover_is_capped_at_one_serving_of_target(self):
+        import personalize
+        ps = pd.DataFrame({'A': [100.0, 1000.0]}, index=['f', 'g'])
+        s = personalize.score(ps, pd.Series({'A': 1.0}), pd.Series(dtype=float),
+                              pd.Series({'A': 100.0}), pd.Series(dtype=float), pd.Series({'A': 1.0}))
+        self.assertEqual(s['f'], s['g'])         # a fortified food cannot win by 10×
+
+    def test_hard_filter_for_hypertension_and_ckd(self):
+        import personalize
+        ps = pd.DataFrame({'C01330': [100.0, 900.0], 'C00238': [100.0, 2000.0],
+                           'C06262': [50.0, 50.0], 'sugars_g': [0.0, 0.0], 'C00187': [0.0, 0.0]},
+                          index=['low', 'high'])
+        target = pd.Series({'C00238': 3500.0, 'C06262': 650.0})
+        ok = personalize.allowed(ps, {'hypertension'}, target, pd.Series(dtype=float))
+        self.assertEqual(ok.tolist(), [True, False])
+        ok = personalize.allowed(ps, {'ckd'}, target, pd.Series(dtype=float))
+        self.assertEqual(ok.tolist(), [True, False])
+        ok = personalize.allowed(ps, set(), target, pd.Series(dtype=float))
+        self.assertTrue(ok.all())
+
+    def test_not_as_eaten_filter(self):
+        import personalize
+        rx = re.compile(personalize.NOT_AS_EATEN, re.I)
+        for name in ('Beans, navy, mature seeds, raw', 'Milk, dry, not reconstituted',
+                     'Formulated bar, MARS SNACKFOOD US', 'Soy meal, defatted, raw'):
+            self.assertTrue(rx.search(name), name)
+        for name in ('Beans, navy, mature seeds, cooked, boiled', 'Milk, whole', 'Salmon, raw'):
+            self.assertFalse(rx.search(name), name)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2 if '-v' in sys.argv else 1)

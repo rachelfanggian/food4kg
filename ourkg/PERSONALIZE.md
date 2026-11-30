@@ -345,6 +345,48 @@ potassium 77%, folate 74% … iron 49%, zinc 43%. Sodium is above the CDRR for 6
 "below target" look more common than it is, so a gap from one day is a rough
 signal. With most people short of most nutrients, `clip(g_u)` (§8) matters.
 
+### 2026-11-30 — Methods A + C on five virtual profiles (`ourkg/personalize.py`)
+
+The §7 gate: five profiles built from KNHANES 2024 medians of the matching sex and
+age group (healthy young man, hypertensive middle-aged man, diabetic and
+depressed older woman, underweight young woman, CKD older man). Intakes are
+scaled and health flags are set by hand. Output: `out/analysis/personalize_profiles.csv`.
+
+**Setup decisions**
+
+- Amounts are per serving: FDC food_portion median, **ignoring portions over
+  500 g** (the first run ranked whole turkeys and pork shoulders on top because
+  "1 turkey" was one of the portions).
+- Foods not eaten in their listed form are removed before ranking: the
+  `toperr.POWDER` names plus dry raw legumes, defatted meals, fortified
+  "formulated bars", dry milk and frozen concentrates (first run's top lists).
+  11,481 curated foods remain.
+- One serving counts for at most 100% of a nutrient target, so a fortified food
+  cannot win by 10×.
+- Method C hard limits per serving (25% of a daily limit): sodium for
+  hypertension, potassium and phosphorus for CKD, sugars for diabetes,
+  cholesterol for dyslipidemia. The 25% share is our choice, not a guideline.
+
+**Result** (E sources: equal weights, KNHANES, NHANES, ProMENDA)
+
+| Check (§6) | Result |
+|---|---|
+| Individuality (median Top-10 Jaccard between profiles) | 0.00–0.42; lists differ, CKD most |
+| Constraint violations | 0 in every run |
+| Sanity errors in Top-10 (`toperr` rules) | 0–2, all ModiMedDiet "extras" |
+| Nutrients below target after adding the Top-3 | 9–12 → 0–5 |
+| Same profile, KNHANES vs equal weights | 1–7 of 10 foods shared |
+
+- The lists are now mostly soybeans, fish, leafy greens, nuts, wheat germ and liver.
+  **Fortified products still get in** (enriched cereal, vitamin-fortified peanut
+  butter, protein drinks): they are not caught by the name rules.
+- The "gap reduction" check is **close to circular**: the method picks foods that
+  fill gaps, so it almost always passes. It shows the code works, not that the
+  recommendation is good.
+- KNHANES and NHANES E change the lists compared with equal weights, but §10
+  showed they hardly beat equal weights on PHQ-9. A different list is not yet a
+  better list.
+
 **Implication for method A** — if every `E` has the same sign, `g_u × E` becomes
 almost the same as "foods that fill the nutrients you lack", and little of the
 depression axis remains. Choose the `E` source **by measurement** as §8 says, and
