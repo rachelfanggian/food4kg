@@ -1725,5 +1725,46 @@ class PersonalizeTest(unittest.TestCase):
             self.assertFalse(rx.search(name), name)
 
 
+class KnhanesMapTest(unittest.TestCase):
+    """Name rules of the KNHANES -> FDC candidate sheet (method D)."""
+
+    def test_singular(self):
+        import knhanes_map as M
+        got = [M.singular(w) for w in ('apples', 'tomatoes', 'peaches', 'berries', 'glass', 'oats')]
+        self.assertEqual(got, ['apple', 'tomato', 'peach', 'berry', 'glass', 'oat'])
+
+    def test_clean_drops_romanized_korean_and_maps_synonyms(self):
+        import knhanes_map as M
+        self.assertEqual(M.clean('Apple(Sagwa), Raw'), 'apple, raw')
+        self.assertEqual(M.clean('Yoghurt, Curd type'), 'yogurt, curd type')
+
+    def test_head_words_skip_category_prefix(self):
+        import knhanes_map as M
+        self.assertEqual(M.head_words('Beverages, coffee, brewed'), ['coffee'])
+        self.assertEqual(M.head_words('Rice flour, white'), ['rice', 'flour'])
+
+    def test_confidence_needs_score_and_energy(self):
+        import numpy as np
+        import knhanes_map as M
+        self.assertEqual(M.confidence(0.8, 50, 52), 'high')
+        self.assertEqual(M.confidence(0.8, 400, 52), 'medium')      # name fits, energy does not
+        self.assertEqual(M.confidence(0.2, 50, 52), 'low')
+        self.assertEqual(M.confidence(np.nan, 50, 52), 'none')
+
+    def test_rerun_keeps_manual_review(self):
+        import numpy as np
+        import knhanes_map as M
+        old = pd.DataFrame({'n_fcode': ['01173', '08174'], 'fdc_id': [111, np.nan],
+                            'review': ['changed', np.nan], 'note': ['short grain', np.nan]})
+        new = pd.DataFrame({'n_fcode': ['01173', '08174'], 'fdc_id': [999, 222],
+                            'review': [np.nan, np.nan], 'note': [np.nan, np.nan]})
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'map.csv')
+            old.to_csv(path, index=False)
+            out = M.keep_review(new.copy(), path)
+        self.assertEqual(out.fdc_id.tolist(), [111, 222])           # reviewed row kept, other untouched
+        self.assertEqual(out.review.iloc[0], 'changed')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2 if '-v' in sys.argv else 1)

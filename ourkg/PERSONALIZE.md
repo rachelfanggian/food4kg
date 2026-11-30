@@ -488,6 +488,85 @@ lists. Changes in `personalize.py`:
 - The CKD list still contains "Water, NFS" with a near-zero score; with the
   potassium and phosphorus limits few foods fill a gap.
 
+### 2026-11-30 — Method D step 1: KNHANES ingredient → FDC candidate sheet (`ourkg/knhanes_map.py`)
+
+Why: every list above is made of American foods. To rank foods Korean adults
+actually eat (and to build the CF axis of §4-D), the most eaten KNHANES ingredient
+codes need an FDC link.
+
+- **Top 300 ingredient codes** of KNHANES 2024 adults (19+) cover **86.8%** of all
+  grams eaten. Ranked by total grams (`share_g`, `cum_share_g`).
+- **English names:** `N_ENAME` for most codes; 16 brand items (e.g. colas) have no
+  English name and no generic code to borrow one from (`ename_source = none`).
+- **Candidates:** Foundation and SR Legacy foods only (ingredient-level, like
+  24RC; no baby food). Score = character + word TF-IDF similarity, + 0.15 when the
+  head noun matches, − 0.15 per extra head word ("Rice flour" for "Rice"), and a
+  small penalty when kcal/100 g differs from the KNHANES value.
+- **Confidence:** `high` = score ≥ 0.6 and energy within ×1.5; `medium` = score ≥ 0.4;
+  `low` below; `none` = no English name. Only `high` rows get a pre-filled `fdc_id`.
+
+| Confidence | Codes | Share of all grams |
+|---|---|---|
+| high | 96 | 39.5% |
+| medium | 110 | 21.1% |
+| low | 78 | 23.5% |
+| none | 16 | 2.8% |
+
+- A spot check of the `high` rows finds most right, but some are wrong in a
+  telling way: orange → orange juice, tomato → green tomato, radish leaf → radish
+  root, meat dumpling → potato dumpling. **Every row needs a human look**, `high`
+  included.
+- 35 codes (11.5% of grams) are Korean-specific foods (kimchi varieties, soju,
+  makgeolli, gochujang, ssamjang, eomuk, tteok, sikhye) with no close FDC food.
+  They should be `no_match` or an explicitly approximate link with a `note`.
+
+**How to review** (`setup/knhanes_fdc_map.csv`, opens in Excel; do not re-save as
+`.xlsx`)
+
+1. Work from the top: rank order is grams order, so the first 100 rows matter most.
+2. If `cand1`, `cand2` or `cand3` is right, put its id in `fdc_id`.
+3. If none is right, search: `python3 ourkg/knhanes_map.py search oranges raw`,
+   then put the id in `fdc_id`.
+4. Set `review` to `ok` (pre-filled id is right), `changed` (you edited it) or
+   `no_match`. Use `note` for approximations ("brown glutinous rice → brown rice").
+5. Re-running `knhanes_map.py` keeps every row with a `review` value.
+
+**Reviewed: the top 100 rows** (68.4% of all grams). An assistant drafted a link
+for each row (often another candidate or a searched FDC food, e.g. orange ->
+"Oranges, raw, all commercial varieties", Asian pear for Singo, whole milk for
+milk, zucchini for aehobak, potsticker for meat dumpling, colas and beers for brand
+items), and a team member checked every row in a side-by-side checklist. Result:
+81 `ok`, 2 `changed` (low-calorie cola; brand coffee mix, see rows 201–300),
+17 `no_match` (soju, makgeolli, radish kimchi varieties, gochujang, eomuk,
+garaetteok, fresh Chinese noodles, siraegi, cream bun, kongnamul). Kongnamul was
+set to `no_match` on review because FDC sprouted soybeans are far denser and would
+overstate nutrients per gram. Baechu kimchi is linked to "Cabbage, kimchi"
+although FDC energy is lower. Linked rows cover **62.4% of all grams**.
+
+**Reviewed: rows 101–200** (12.2% of all grams), same process: 70 `ok`, 1 `changed`
+(brand instant rice -> precooked white rice; that FDC item is enriched, which
+Korean rice is not), 29 `no_match` (soju, makgeolli, ssamjang, sikhye, sundae, more kimchi types, tteok, dotorimuk, gosari, chamchwi,
+yuzu and jujube tea, energy and sports drinks, fresh noodles). Approximate links
+kept with a `note`: doenjang -> miso, gochugaru -> sun-dried hot chile, Korean
+baked or steamed sweet potato -> baked sweet potato (FDC much lower in energy).
+**Top 200 linked rows cover 70.8% of all grams.**
+
+**Reviewed: rows 201–300** (6.2% of all grams): 64 `ok`, 4 `changed`, 32 `no_match`
+(soju, makgeolli, Korean soy sauce, chogochujang, galbitang, perilla leaves,
+minari, doraji, rice cakes, flavored milks, dried anchovies, hairtail, dried
+miyeok, misutgaru, tonic and sports drinks). The reviewer's own choices: coffee mix
+-> sweetened instant coffee with creamer, maesil drink -> canned apricots, pork
+head meat -> spareribs, protein powder -> Muscle Milk (fortified, so filtered out
+of recommendations anyway). Rank 88 (a brand coffee mix) was then linked to the
+same food as rank 204 so both coffee mixes are treated alike.
+
+**All 300 rows are reviewed: 215 `ok`, 7 `changed`, 78 `no_match`. Linked rows
+cover 75.4% of all grams eaten by KNHANES 2024 adults.**
+
+Next (not done): use the reviewed links to (a) restrict or boost recommendations
+to foods that map to what Korean adults eat, (b) score realism against each
+person's recall day, and (c) build the CF matrix of §4-D.
+
 ---
 
 ## 9. 출처

@@ -168,6 +168,7 @@ FoodOn · Disbiome · gutMDisorder · NHANES …)는 **실행 중 재조회**하
 | `nhanes.py` | NHANES 2017-18 섭취 → PHQ-9 | `E_MODE=nhanes` 선택지. 기본값 아님 |
 | `knhanes.py` | KNHANES 2022 intake → PHQ-9, validated on 2024 | `compound_depression_knhanes.csv`. First step of personalized recommendation (`PERSONALIZE.md`) |
 | `personalize.py` | Methods A (nutrient gap × E) and C (health limits) on 5 virtual profiles; `real` runs every KNHANES 2024 adult | `personalize_profiles.csv` (virtual-profile gate of `PERSONALIZE.md` §7), `personalize_knhanes.csv`, `personalize_knhanes_foods.csv` (aggregates only) |
+| `knhanes_map.py` | Method D step 1: top 300 KNHANES 2024 ingredients → FDC candidates for manual review; `search` finds an fdc_id | `setup/knhanes_fdc_map.csv` (review sheet; manual columns kept on re-run) |
 | `diet_intervention.py` | gutMDisorder **식이 중재** (인과 방향) | 미리 고정한 예측 **1/2 실패** → §33 |
 | `e_autism.py` | KANG 코호트로 **자폐 `E`** 를 측정에서 | 검정력 반론을 재 봤다 → §34 |
 
