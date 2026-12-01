@@ -1770,6 +1770,23 @@ class KnhanesCfTest(unittest.TestCase):
         self.assertFalse(set(vis) & hid)
 
 
+class KnhanesFinalTest(unittest.TestCase):
+    """The final pipeline's ranking step (familiarity bonus, then the CF mix)."""
+
+    def test_final_rank_bonus_then_cf(self):
+        import knhanes_final as F
+        sc = pd.Series({'kor': 1.0, 'foreign': 1.5, 'rare': 1.2})
+        fam = pd.Series({'kor': 0.20, 'rare': 0.0})
+        cf = pd.Series({'kor': 0.1, 'rare': 3.0})        # 'foreign' is outside the pool: CF 0
+        self.assertEqual(list(F.final_rank(sc, fam, cf, 0.0, 0.0).index), ['foreign', 'rare', 'kor'])
+        self.assertEqual(list(F.final_rank(sc, fam, cf, 2.0, 0.0).index)[0], 'kor')   # 1.0 x 3 = 3.0
+        self.assertEqual(list(F.final_rank(sc, fam, cf, 0.0, 1.0).index)[0], 'rare')  # CF only
+
+    def test_default_is_the_final_setting(self):
+        import knhanes_final as F
+        self.assertEqual(F.SETTINGS['final (default)'], (F.DEFAULT['lam'], F.DEFAULT['beta']))
+
+
 class KnhanesMapTest(unittest.TestCase):
     """Name rules of the KNHANES -> FDC candidate sheet (method D)."""
 

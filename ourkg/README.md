@@ -170,6 +170,7 @@ FoodOn · Disbiome · gutMDisorder · NHANES …)는 **실행 중 재조회**하
 | `personalize.py` | Methods A (nutrient gap × E) and C (health limits) on 5 virtual profiles; `real` runs every KNHANES 2024 adult, also from a Korean food pool (reviewed `knhanes_fdc_map.csv` links) with recall-day realism checks | `personalize_profiles.csv` (virtual-profile gate of `PERSONALIZE.md` §7), `personalize_knhanes.csv`, `personalize_knhanes_foods.csv` (aggregates only) |
 | `knhanes_map.py` | Method D step 1: top 300 KNHANES 2024 ingredients → FDC candidates for manual review; `search` finds an fdc_id | `setup/knhanes_fdc_map.csv` (review sheet; manual columns kept on re-run) |
 | `knhanes_cf.py` | Method D: item-item CF on KNHANES recall days (train 2022, test 2024 with hidden foods), KG-similarity and popularity baselines, and a CF + nutrition-score hybrid | `personalize_cf_eval.csv`, `personalize_cf_hybrid.csv` (aggregates only) |
+| `knhanes_final.py` | The final recommender: KNHANES E + familiarity bonus (λ 2) + CF mix (β 0.25) + diversity rule, with an ablation of each part on KNHANES 2024 adults | `personalize_final.csv`, `personalize_final_foods.csv` (aggregates only) |
 | `diet_intervention.py` | gutMDisorder **식이 중재** (인과 방향) | 미리 고정한 예측 **1/2 실패** → §33 |
 | `e_autism.py` | KANG 코호트로 **자폐 `E`** 를 측정에서 | 검정력 반론을 재 봤다 → §34 |
 

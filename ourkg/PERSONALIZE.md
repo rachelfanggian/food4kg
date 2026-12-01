@@ -688,6 +688,37 @@ not visible to the model and allowed by method C; rank by
 - Limits: one recall day per person, so "would eat" is approximated by "ate on
   that day"; staples dominate the raw numbers; nothing here measures mood.
 
+### 2026-12-01 — The final pipeline with one default setting (`ourkg/knhanes_final.py`)
+
+All parts in one pipeline, with one default: **KNHANES E, familiarity bonus
+λ = 2, CF mix β = 0.25, diversity rule**. For one person: needs → safety filter
+(method C) → nutrition score (method A, foods with a positive score) → familiarity
+bonus → CF mix by percentile rank (CF score 0 outside the Korean pool) → diversity
+rule → Top-10. Evaluated as in `knhanes_cf.py`: 5,738 KNHANES 2024 adults, 20% of
+each person's Korean-pool recall foods hidden, the visible ones not recommended
+back. Four settings on the same people and split (`personalize_final.csv`):
+
+| | Nutrition only | + familiarity (λ 2) | + CF (β 0.25) | **Final (both)** |
+|---|---|---|---|---|
+| Nutrients below target after Top-3 (median / mean; before = 8) | 2 / 2.15 | 2 / 2.31 | 2 / 2.44 | **2 / 2.47** |
+| Constraint violations | 0 | 0 | 0 | **0** |
+| Recommended foods in the Korean pool | 2.7% | 69.5% | 82.4% | **90.3%** |
+| Adults who ate a recommended food that day (mean) | 0.1% | 5.4% | 4.4% | **11.2%** |
+| Hidden recall-day foods found in the Top-10 (recall@10) | 0.0002 | 0.024 | 0.019 | **0.065** |
+| Distinct Top-10 lists | 4,279 | 3,231 | 2,912 | **3,370** |
+| Share of people given the most frequent food | 42% | 75% | 72% | **85%** |
+
+- **The two acceptability parts add up.** Together they find hidden recall-day
+  foods 2.7 times as often as either alone and lift familiarity to 11.2%, while
+  the median person still goes from 8 to 2 nutrients below target (mean 2.15 →
+  2.47). No setting breaks a limit.
+- **The price is concentration.** Atlantic mackerel is in 85% of final lists,
+  and spinach, chicken breast, orange and canned tuna in about half. These foods
+  fill many gaps and are familiar, so most people get them.
+- Typical final list: mackerel, spinach, chicken breast, orange, canned tuna,
+  lean pork leg, mung bean sprouts, Korean radish, strawberries, green chili,
+  halibut (for gwangeo), pork dumplings.
+
 ---
 
 ## 9. 출처

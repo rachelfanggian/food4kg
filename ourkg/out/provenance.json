@@ -455,6 +455,16 @@
   "argv": "build.py kg",
   "env": {}
  },
+ "personalize_final.csv": {
+  "at": "2026-12-01 12:35:01",
+  "argv": "knhanes_final.py",
+  "env": {}
+ },
+ "personalize_final_foods.csv": {
+  "at": "2026-12-01 12:35:01",
+  "argv": "knhanes_final.py",
+  "env": {}
+ },
  "power_bound.csv": {
   "at": "2026-11-26 11:54:36",
   "argv": "diet_intervention.py map",
