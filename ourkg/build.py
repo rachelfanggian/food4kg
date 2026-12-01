@@ -28,7 +28,8 @@ import hashlib
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (outp, BASE, OUT, FDC_RAW, UNIT_TO_G, FDC_CATEGORY, cached_get, kegg_rest,
+from common import (outp, BASE, OUT, FDC_RAW, UNIT_TO_G, IU_TO_G, FDC_CATEGORY,
+                    cached_get, kegg_rest,
                     normalize_label, normalize_category, kegg_map, normkey,
                     mesh_lookup, cached_covering, gutmdisorder,
                     microbe_disease_direction, taxid_alias, depression_e, enable_provenance)
@@ -155,6 +156,28 @@ def food():
     # FDC nutrient.csv 로 고쳐 막았다). 지금은 KEGG 매핑된 영양소에 비질량 단위가
     # 0 개지만, 후보를 넓히는 날 같은 사고가 **조용히** 난다. 멈춘다 (§53).
     _f = fn['unit'].map(UNIT_TO_G)
+    # **IU 는 비타민마다 계수가 다르다.** 단일 `'IU': 1e-6`(=1 µg)을 쓰고 있어
+    # 비타민 D 가 40 배 과대, E 가 670 배 과소였다 (§58). `nutrient_id` 별로 받는다.
+    #   IU_MODE=convert (기본) 계수로 환산 · drop  IU 행을 버린다
+    _iu = fn['unit'].eq('IU')
+    _mode = os.environ.get('IU_MODE', 'convert')
+    if _mode not in ('convert', 'drop'):
+        sys.exit(f'IU_MODE 는 convert 또는 drop. 받은 값: {_mode}')
+    if _iu.any():
+        _known = fn.loc[_iu, 'nutrient_id'].isin(IU_TO_G)
+        if not _known.all():
+            _b = (fn.loc[_iu & ~_known, ['nutrient_id']].drop_duplicates().head(8))
+            _b['nutrient_name'] = _b['nutrient_id'].map(kg_nid2name)
+            sys.exit('IU 인데 common.IU_TO_G 에 계수가 없는 영양소가 있다 — '
+                     f'비타민마다 다르므로 추측하면 안 된다:\n{_b.to_string(index=False)}')
+        if _mode == 'drop':
+            print(f'  IU_MODE=drop — IU 행 {int(_iu.sum()):,} 을 버린다')
+            fn, _iu = fn[~_iu].copy(), None
+            _f = fn['unit'].map(UNIT_TO_G)
+        else:
+            _f = _f.where(~_iu, fn['nutrient_id'].map(IU_TO_G))
+            print(f'  IU 행 {int(_iu.sum()):,} 을 영양소별 계수로 환산 '
+                  f'({ {k: v for k, v in IU_TO_G.items()} })')
     if _f.isna().any():
         _bad = (fn.loc[_f.isna(), ['nutrient_id', 'unit']]
                 .drop_duplicates().head(12))
@@ -165,6 +188,30 @@ def food():
                  f'KEGG 매핑을 빼라 (common.UNIT_TO_G = {UNIT_TO_G}).')
     fn['amount_g'] = pd.to_numeric(fn['amount'], errors='coerce') * _f
     fn = fn.dropna(subset=['amount_g'])
+
+    # **100 g 당 100 g 을 넘는 값은 물리적으로 불가능하다.** FDC branded 라벨에
+    # 그런 신고가 있다 — `EGG WHITE PROTEIN POWDER` 의 Glutamic acid 가
+    # `9650.000 G` 로 적혀 있다.
+    #
+    # **기준을 1.0 으로 잡아 100 배 틀렸던 적이 있다 (§59).** `amount_g` 는
+    # **100 g 당 그램**이다 — `Oil, wheat germ` 의 총 지방이 `amount = 100.0 G`
+    # 인 것으로 확인했다(`analyze.py` 의 서빙 환산도 `_sv / 100.0` 로 그 전제를
+    # 쓴다). 1.0 을 상한으로 두니 정상값 57,465 개가 "불가능" 으로 잡혔고
+    # (sr_legacy 음식의 78%!), 그걸 버리거나 자르자 추천이 무너졌다. 그때
+    # 기전을 §52 로 설명했는데 **그 설명도 틀렸다 — 정상 데이터를 지운 것이었다.**
+    # 한 소스의 78% 가 오류라는 수치 자체가 기준을 의심할 신호였다.
+    _LIMIT = 100.0
+    _imp = fn['amount_g'] > _LIMIT
+    _imp_mode = os.environ.get('IMPOSSIBLE', 'cap')
+    if _imp_mode not in ('cap', 'drop', 'keep'):
+        sys.exit(f'IMPOSSIBLE 은 cap · drop · keep 중 하나. 받은 값: {_imp_mode}')
+    if _imp.any():
+        print(f'  100g 당 {_LIMIT:.0f}g 초과(불가능) {int(_imp.sum()):,} 행 · '
+              f'compound {fn.loc[_imp, "kegg"].nunique()} 종 -> IMPOSSIBLE={_imp_mode}')
+        if _imp_mode == 'drop':
+            fn = fn[~_imp].copy()
+        elif _imp_mode == 'cap':
+            fn.loc[_imp, 'amount_g'] = _LIMIT
     print(f'  KEGG 측정값 {len(fn):,} 행, compound {fn["kegg"].nunique()}')
 
     print('[4/5] 라벨 병합 (논문 §3.2 exact matching)')
