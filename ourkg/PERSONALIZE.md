@@ -561,7 +561,8 @@ of recommendations anyway). Rank 88 (a brand coffee mix) was then linked to the
 same food as rank 204 so both coffee mixes are treated alike.
 
 **All 300 rows are reviewed: 215 `ok`, 7 `changed`, 78 `no_match`. Linked rows
-cover 75.4% of all grams eaten by KNHANES 2024 adults.**
+cover 75.4% of all grams eaten by KNHANES 2024 adults.** (2026-12-02: chocolate
+milk relinked, now 214 `ok`, 8 `changed`; see the last entry.)
 
 ### 2026-11-30 — Korean food pool and a realism check (`personalize.py real`)
 
@@ -718,6 +719,58 @@ back. Four settings on the same people and split (`personalize_final.csv`):
 - Typical final list: mackerel, spinach, chicken breast, orange, canned tuna,
   lean pork leg, mung bean sprouts, Korean radish, strawberries, green chili,
   halibut (for gwangeo), pork dumplings.
+
+### 2026-12-02 — Chocolate milk relink and a training-year familiarity bonus
+
+**These numbers replace the CF, hybrid and final tables above.** Two changes:
+
+1. **Chocolate milk.** KNHANES code 13017 (가공우유, 초코맛) was linked to FDC
+   170880, whose name says "with added vitamin A and vitamin D", so `FORTIFIED`
+   dropped it although Korean flavored milk is mostly unfortified (the same reason
+   the plain milk codes were relinked). It now links to FDC 170910 "Milk, chocolate,
+   lowfat, reduced sugar" (review `changed`). The review is now **214 `ok`, 8
+   `changed`, 78 `no_match`**, and the **Korean pool has 163 foods**. FDC 170910
+   has no food_portion row, so its serving is the Dairy group median.
+2. **Familiarity from 2022.** `knhanes_final.py` used 2024 familiarity in the bonus,
+   that is, eating statistics of the test year, while CF and popularity were trained
+   on 2022. The bonus now uses 2022 familiarity, so everything the ranking learns
+   from recall days comes from the training year. 2024 familiarity is still used to
+   measure realism after ranking.
+
+Rerun with pandas 3.1 in a fresh `.venv`. Results that do not depend on the pool
+("nutrition only" mean 2.147) are identical to the earlier run.
+
+CF on 163 foods (`personalize_cf_eval.csv`), recall@10 (NDCG@10):
+
+| Method | All 163 foods | Without the 19 staples |
+|---|---|---|
+| Popularity | 0.592 (0.586) | 0.345 (0.209) |
+| CF, a = 1 | **0.619 (0.611)** | **0.387 (0.276)** |
+| KG only, a = 0 | 0.143 (0.102) | 0.095 (0.051) |
+
+Hybrid (`personalize_cf_hybrid.csv`): beta 0.25 gives recall 0.113 and a mean of
+2.49 nutrients below target (beta 0: 0.036 and 2.32).
+
+Final pipeline (`personalize_final.csv`), 5,738 adults:
+
+| | Nutrition only | + familiarity (λ 2) | + CF (β 0.25) | **Final (both)** |
+|---|---|---|---|---|
+| Nutrients below target after Top-3 (median / mean; before = 8 of 12) | 2 / 2.15 | 2 / 2.31 | 2 / 2.44 | **2 / 2.49** |
+| Constraint violations | 0 | 0 | 0 | **0** |
+| Recommended foods in the Korean pool | 2.7% | 69.5% | 82.4% | **90.2%** |
+| Adults who ate a recommended food that day (mean, 2024) | 0.1% | 5.4% | 4.4% | **11.2%** |
+| Hidden recall-day foods found in the Top-10 (recall@10) | 0.0002 | 0.023 | 0.017 | **0.060** |
+| Distinct Top-10 lists | 4,280 | 3,238 | 2,914 | **3,272** |
+| Share of people given the most frequent food | 42% | 75% | 72% | **84%** |
+
+- The conclusions do not change. The final setting finds hidden foods 2.6 times as
+  often as the best single part (was 2.7), and the 2022 bonus gives almost the same
+  recall as the 2024 one (0.060 either way), so the earlier result did not rest on
+  the test-year statistics.
+- Typical final list: mackerel (84%), spinach, chicken breast, canned tuna, orange,
+  lean pork leg, strawberries, halibut, mung bean sprouts.
+- Still open: survey weights are not used in the E regression, and one recall day
+  stands for a usual day in the gap, the excess and the UL room.
 
 ---
 

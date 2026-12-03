@@ -17,6 +17,11 @@ For one person:
   4. familiarity bonus, then the CF mix (CF score 0 for foods outside the Korean pool)
   5. diversity rule -> Top-10
 
+Everything the ranking learns from recall days comes from the training year (2022):
+the CF similarities and the familiarity used in the bonus. The test year (2024) gives
+only each person's own visible foods, nutrients and exam values. 2024 familiarity is
+used only to measure realism after ranking (`familiar_share_mean`).
+
 Evaluation
 ----------
 Every 2024 adult with at least `knhanes_cf.MIN_ITEMS` Korean-pool foods on the
@@ -103,7 +108,7 @@ def run():
                          if cand_items and vis else 0.0, index=cand_items, dtype=float)
         intake_kegg = pd.Series({kegg_of[v]: x for v, x in intake.items()})
         for name, (lam, beta) in SETTINGS.items():
-            order = final_rank(sc, familiarity, cf_s, lam, beta)
+            order = final_rank(sc, fam_tr, cf_s, lam, beta)     # bonus from the training year
             top = P.diversify(order.index[:P.DIVERSIFY_POOL], foods.stem, foods.food_group)
             tops[name][pid] = top
             before, after = P.gap_after(per_serving, top, intake_kegg, target)
