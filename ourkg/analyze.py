@@ -1452,13 +1452,13 @@ def compare():
         rows.append({
             'e_mode': m, 'path': pth,
             'n_compound_nonzero': None,          # 아래에서 채운다
-            f'top{K}_논문추천군': int(top['food_group'].isin(REC_OK).sum()),
-            f'bot{K}_논문비추천군': int(bot['food_group'].isin(NOT_OK).sum()),
-            f'top{K}_주류': int((top['food_group'] == 'Alcoholic Beverages').sum()),
+            f'top{K}_paper_rec': int(top['food_group'].isin(REC_OK).sum()),
+            f'bot{K}_paper_notrec': int(bot['food_group'].isin(NOT_OK).sum()),
+            f'top{K}_alcohol': int((top['food_group'] == 'Alcoholic Beverages').sum()),
             # 교차 위반 — 논문이 비추천이라고 한 군이 Top 에, 추천이라고 한 군이
             # Bottom 에 들어간 수. 한쪽만 보면 좋아 보이는 모드를 걸러낸다.
-            f'top{K}_위반': int(top['food_group'].isin(NOT_OK).sum()),
-            f'bot{K}_위반': int(bot['food_group'].isin(REC_OK).sum()),
+            f'top{K}_violation': int(top['food_group'].isin(NOT_OK).sum()),
+            f'bot{K}_violation': int(bot['food_group'].isin(REC_OK).sum()),
             **modimed_score(r, K),
             'top_food': top['food_name'].iloc[0][:40],
             'bot_food': bot['food_name'].iloc[-1][:40],
@@ -1738,10 +1738,12 @@ def modimed_spearman(res):
     topn = int(os.environ.get('MODIMED_RHO_TOP', '0'))
     head = res.head(topn).index if topn else res.index
     out = {}
-    for name, m in (('전체', f.notna()),
-                    ('처방군만', f.notna() & (f > 0)),
-                    (f'상위{topn}', f.notna() & f.index.isin(head)) if topn else
-                    ('전체', f.notna())):
+    # 키가 **열 이름이 된다** — 한국어로 조립하면 CSV 열이 한국어가 된다(§55 의
+    # 치환이 f-string 조립을 못 봤고, `열 이름 ASCII` 검사가 뒤늦게 잡았다).
+    for name, m in (('all', f.notna()),
+                    ('prescribed', f.notna() & (f > 0)),
+                    (f'top{topn}', f.notna() & f.index.isin(head)) if topn else
+                    ('all', f.notna())):
         if m.sum() < 10 or f[m].nunique() < 2:
             continue
         rho, pv = spearmanr(res.loc[m, 'score'], f[m])
@@ -1790,7 +1792,7 @@ def modimed_score(res, K):
     # extras 19(1위가 증류주)인 경우가 있었다(§13). Top-K 추천의 품질은
     # Top K 안의 구성으로 잰다. AUC 는 참고로 남긴다.
     return {
-        f'top{K}_처방군': int((ltop == 1).sum()),
+        f'top{K}_prescribed': int((ltop == 1).sum()),
         f'top{K}_extras': int((ltop == -1).sum()),
         f'bot{K}_extras': int((lbot == -1).sum()),
         'modimed_auc_ref': round(float(auc), 3),

@@ -232,8 +232,8 @@ def power_report(n_tests=28, alpha=0.05, power=0.80):
             p0 = float(r.get('null_perm', 0.5))
             rows.append({'claim': '미생물 축 부호일치', 'origin': fn, 'n': n,
                          'observed': float(r['sign_agree']), 'null': p0,
-                         'p': float(r['p']), 'n_tests_adj': n_tests,
-                         f'경계(a={alpha})': mdes(n, alpha, power, p0),
+                         'p': float(r['p']), 'alpha': alpha, 'n_tests_adj': n_tests,
+                         'bound_raw': mdes(n, alpha, power, p0),
                          'bound_adj': mdes(n, alpha / n_tests, power, p0)})
 
     # ② 두 큐레이션 소스의 방향 일치 (§32). "우연 수준" 으로만 적어 뒀다.
@@ -249,8 +249,8 @@ def power_report(n_tests=28, alpha=0.05, power=0.80):
                          'null': 0.5,
                          'p': float(binomtest(int((sh.status == 'agreed').sum()),
                                               n, 0.5, 'greater').pvalue),
-                         'n_tests_adj': 1,
-                         f'경계(a={alpha})': mdes(n, alpha, power),
+                         'alpha': alpha, 'n_tests_adj': 1,
+                         'bound_raw': mdes(n, alpha, power),
                          'bound_adj': mdes(n, alpha, power)})
 
     # ③ 합병증 비통과 쌍의 문헌 lift (§41). "AUC 0.574 는 약하다" 로만 적었다.
@@ -266,8 +266,8 @@ def power_report(n_tests=28, alpha=0.05, power=0.80):
                          'observed': float(u.statistic) / (len(g1) * len(g2)),
                          'null': 0.5,
                          'p': float(u.pvalue),
-                         'n_tests_adj': 1,
-                         f'경계(a={alpha})': mdes_auc(len(g1), len(g2), alpha,
+                         'alpha': alpha, 'n_tests_adj': 1,
+                         'bound_raw': mdes_auc(len(g1), len(g2), alpha,
                                                     power),
                          'bound_adj': mdes_auc(len(g1), len(g2), alpha, power)})
 
@@ -291,7 +291,7 @@ def power_report(n_tests=28, alpha=0.05, power=0.80):
         tight = g.loc[g['bound_minus_null'].idxmin()]
         print(f'  [{claim}] 검정 {len(g)} · 귀무 위 초과분이 가장 작은 경계: '
               f'n={int(tight.n)} · 귀무 {tight["null"]:.3f} '
-              f'-> a={alpha} {tight[f"경계(a={alpha})"]} · '
+              f'-> a={alpha} {tight["bound_raw"]} · '
               f'보정({int(tight.n_tests_adj)}검정) {tight[bh]} '
               f'(초과 +{tight["bound_minus_null"]:.3f})')
         print(f'      그 검정의 관측 {tight["observed"]:.3f} '

@@ -67,7 +67,19 @@ FDC_RAW = os.path.join(BASE, 'fdc_raw')
 os.makedirs(OUT, exist_ok=True)
 
 # 논문 §3.1 "The nutrients of the food are quantified in weight" — 전부 g 으로.
-UNIT_TO_G = {'G': 1.0, 'MG': 1e-3, 'UG': 1e-6, 'IU': 1e-6}
+UNIT_TO_G = {'G': 1.0, 'MG': 1e-3, 'UG': 1e-6}
+
+# **IU 는 단일 계수로 환산할 수 없다.** 비타민마다 다르다 — 표에 `'IU': 1e-6`
+# 을 두고 있었는데(= 1 IU = 1 µg) 어느 비타민에도 맞지 않는다. 비타민 D 는
+# 40 배 과대, 비타민 E 는 670 배 과소였다 (§58). `nutrient_id` 별로 적는다.
+#
+#   1104 Vitamin A, IU                 1 IU = 0.3 µg retinol
+#   1110 Vitamin D (D2+D3), IU         1 IU = 0.025 µg
+#   1124 Vitamin E (label entry)       1 IU = 0.67 mg (천연 d-α-tocopherol)
+#
+# **비타민 E 에는 줄지 않는 불확실성이 있다** — 합성 dl-α 는 1 IU = 0.45 mg 라
+# 라벨만으로는 구분할 수 없다. 천연 쪽(0.67)을 쓰고 그 한계를 적어 둔다.
+IU_TO_G = {1104: 3e-7, 1110: 2.5e-8, 1124: 6.7e-4}
 
 # 논문 §3.2 라벨 정규화: 콤마 앞 영양소군 접두사 / 샘플코드 / 괄호 지역표기 제거.
 NUTRIENT_PREFIX = (r'^(fatty acids|niacin|tocopherols|sugars|amino acids|'

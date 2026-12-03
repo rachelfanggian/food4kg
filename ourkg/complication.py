@@ -138,11 +138,66 @@ def specificity(sets):
     }
 
 
-def hypergeom(sets):
-    """초기하수 검정 — **특이성을 통과한 뒤에만** 부른다."""
+def incidence(sets):
+    """`{질환: 균 집합}` -> 불린 행렬 (질환 x 균) · 행·열 이름."""
+    import numpy as np
+    dis = sorted(sets)
+    mic = sorted(set().union(*sets.values()))
+    idx = {m: i for i, m in enumerate(mic)}
+    M = np.zeros((len(dis), len(mic)), dtype=bool)
+    for r, d in enumerate(dis):
+        for m in sets[d]:
+            M[r, idx[m]] = True
+    return M, dis, mic
+
+
+def curveball(M, n_swap=None, seed=0):
+    """**양쪽 주변분포를 보존**하는 무작위화 (curveball, Strona 2014).
+
+    초기하 검정은 "집합이 무작위" 를 가정한다. 우리 집합은 그렇지 않다 —
+    질환별 균 수가 5~447(89 배)이고, 균 759 개 중 **436 개(57%)가 한 질환에만**
+    나오는 반면 흔한 균은 16 개 질환에 나온다. 그러면 **흔한 균 몇 개가 모든
+    쌍의 공유를 만든다.** 초기하는 그 구조를 모르므로 p 가 낙관적이다.
+
+    두 행을 골라 **서로에게만 있는 원소**를 무작위로 맞바꾼다. 행 합(질환별
+    균 수)과 열 합(균별 출현 질환 수)이 둘 다 보존된다 — §48 에서 부호일치의
+    귀무가 0.5 가 아니었던 것과 같은 교정이다.
+    """
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    X = M.copy()
+    n_row = X.shape[0]
+    n_swap = n_swap or 20 * n_row * n_row
+    for _ in range(n_swap):
+        i, j = rng.integers(n_row, size=2)
+        if i == j:
+            continue
+        a_only = np.flatnonzero(X[i] & ~X[j])
+        b_only = np.flatnonzero(X[j] & ~X[i])
+        if not len(a_only) or not len(b_only):
+            continue
+        k = rng.integers(1, min(len(a_only), len(b_only)) + 1)
+        pick_a = rng.choice(a_only, k, replace=False)
+        pick_b = rng.choice(b_only, k, replace=False)
+        X[i, pick_a] = False; X[j, pick_a] = True
+        X[j, pick_b] = False; X[i, pick_b] = True
+    return X
+
+
+def hypergeom(sets, n_perm=None, seed=0):
+    """공유 균이 **기대보다 많은가** — 귀무 둘로 잰다.
+
+    · `p` 초기하 — 집합이 무작위라는 가정. 보고해 온 값이다.
+    · `p_degree` **차수 보존 순열** — 균별 출현 빈도와 질환별 균 수를 고정한
+      무작위화에서 나온 경험적 p. 치우친 차수를 귀무에 넣는다 (§57).
+
+    두 값이 갈리면 **초기하 쪽이 구조의 산물**이라는 뜻이다.
+    """
+    import numpy as np
     from scipy.stats import hypergeom as hg
     from scipy.stats import false_discovery_control
     uni = len(set().union(*sets.values()))
+    n_perm = int(os.environ.get('COMP_PERM', n_perm or 2000))
     rows = []
     for a, b in itertools.combinations(sorted(sets), 2):
         A, B = sets[a], sets[b]
@@ -152,9 +207,31 @@ def hypergeom(sets):
         rows.append({'a': a, 'b': b, 'shared': k, 'A': len(A), 'B': len(B),
                      'expected': round(len(A) * len(B) / uni, 1), 'p': p})
     t = pd.DataFrame(rows)
-    if len(t):
-        t['q'] = false_discovery_control(t['p'].values)
-    return t.sort_values('p')
+    if not len(t):
+        return t
+
+    M, dis, _ = incidence(sets)
+    pos = {d: i for i, d in enumerate(dis)}
+    ia = t.a.map(pos).to_numpy()
+    ib = t.b.map(pos).to_numpy()
+    obs = t.shared.to_numpy()
+    ge = np.zeros(len(t), dtype=int)
+    exp_sum = np.zeros(len(t), dtype=float)
+    X = M
+    for s_i in range(n_perm):
+        X = curveball(X, n_swap=4 * M.shape[0] * M.shape[0], seed=seed + s_i)
+        inter = (X.astype(np.int32) @ X.astype(np.int32).T)[ia, ib]
+        ge += (inter >= obs)
+        exp_sum += inter
+        if (s_i + 1) % 500 == 0:
+            print(f'\r  차수 보존 순열 {s_i + 1}/{n_perm}', end='', flush=True)
+    print()
+    t['expected_degree'] = (exp_sum / n_perm).round(2)
+    # +1 보정 — 0 번 나온 것을 p=0 으로 적으면 안 된다
+    t['p_degree'] = (ge + 1) / (n_perm + 1)
+    t['q'] = false_discovery_control(t['p'].values)
+    t['q_degree'] = false_discovery_control(t['p_degree'].values)
+    return t.sort_values('p_degree')
 
 
 def one(source):
