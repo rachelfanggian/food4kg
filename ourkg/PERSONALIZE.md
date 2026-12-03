@@ -772,6 +772,48 @@ Final pipeline (`personalize_final.csv`), 5,738 adults:
 - Still open: survey weights are not used in the E regression, and one recall day
   stands for a usual day in the gap, the excess and the UL room.
 
+### 2026-12-03 — Rerun on the food table with the IU fix
+
+**These numbers replace the final table of the 2026-12-02 entry.** The local
+`food_compound_long.csv` was built on 2026-11-29, one day before the IU fix
+(`build.py`, RESULTS §58) and the physical limit (§59). It is not in git (48 MB),
+so it was rebuilt here with `build.py food` from the same FDC release
+(`FoodData_Central_csv_2026-04-30` + survey 2024-10-31): 14,886 foods, 779,094
+values, the same food set as before.
+
+- 2,611 values changed: retinol (C00473) 1,363 values ×0.3, vitamin D3 (C05443)
+  1,119 values ×0.025, α-tocopherol (C02477) 81 values ×670, and 48 values capped
+  at 100 g / 100 g.
+- `foods.csv` and `food_link.json` were kept as committed. This build picked a
+  different representative FDC row for 136 merged foods (a tie order change),
+  and the KNHANES map and the serving sizes use the representative `fdc_id`.
+  The food keys and the nutrient values do not depend on that choice.
+- CF and hybrid tables (`personalize_cf_eval.csv`, `personalize_cf_hybrid.csv`)
+  are identical: they rank by recall-day co-eating and the hybrid's recall.
+
+Final pipeline (`personalize_final.csv`), 5,738 adults:
+
+| | Nutrition only | + familiarity (λ 2) | + CF (β 0.25) | **Final (both)** |
+|---|---|---|---|---|
+| Nutrients below target after Top-3 (median / mean) | 2 / 2.10 | 2 / 2.31 | 2 / 2.44 | **2 / 2.50** |
+| Constraint violations | 0 | 0 | 0 | **0** |
+| Recommended foods in the Korean pool | 2.8% | 70.0% | 82.4% | **90.2%** |
+| Adults who ate a recommended food that day (mean, 2024) | 0.1% | 5.5% | 4.4% | **11.2%** |
+| Hidden recall-day foods found in the Top-10 (recall@10) | 0.0002 | 0.023 | 0.017 | **0.060** |
+| Distinct Top-10 lists | 4,279 | 3,212 | 2,917 | **3,268** |
+| Share of people given the most frequent food | 43% | 75% | 72% | **84%** |
+
+- The conclusions do not change. Recall, Korean share and the top food are the same
+  to the shown precision; the final setting is still 2.6 times the best single part.
+- Per person, the final Top-10 holds different foods for 174 of 5,738 adults (3%),
+  at most 2 foods each; 441 more keep the same foods in a different order. The
+  "nutrition only" lists move most (1,617 adults, 28%), since familiarity and CF
+  damp the change.
+- The cost of acceptability grows a little: "nutrition only" improves from 2.15 to
+  2.10, while the final setting moves from 2.49 to 2.50.
+- `personalize_knhanes*.csv` and `personalize_profiles.csv` were rerun too; their
+  changes are small (Korean share within 1 point, distinct lists within 22).
+
 ---
 
 ## 9. 출처

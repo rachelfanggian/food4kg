@@ -1,61 +1,61 @@
 setting,food_name,food_group,serving_g,share_of_people,korean_pool
-nutrition only,"Brussels sprouts, frozen, unprepared",Vegetables and Vegetable Products,189.5,0.4248867201115371,False
-nutrition only,"Mustard spinach, (tendergreen), raw",Vegetables and Vegetable Products,150.0,0.32920878354827465,False
-nutrition only,Wheat germ,Unclassified,50.1,0.31788079470198677,False
-nutrition only,"Emu, outside drum, raw",Poultry Products,194.2,0.2840711049146044,False
-nutrition only,"Mixed nuts, NFS",Nut and Seed Products,32.9,0.26124085047054724,False
-nutrition only,"Chicken, liver, all classes, raw",Poultry Products,78.5,0.2575810386894388,False
-nutrition only,"Peanuts, NFS",Nut and Seed Products,28.4,0.23004531195538516,False
-nutrition only,"Vegetable juice, BOLTHOUSE FARMS, DAILY GREENS",Vegetables and Vegetable Products,269.0,0.21314046706169398,False
-nutrition only,"Guavas, common, raw",Fruits and Fruit Juices,110.0,0.21209480655280585,False
-nutrition only,"Cowpeas, common (blackeyes, crowder, southern), mature seeds, cooked, boiled, without salt",Legumes and Legume Products,171.0,0.20738933426280934,False
-nutrition only,"Beverages, Orange juice drink",Beverages,249.0,0.17880794701986755,False
-nutrition only,"Spinach, frozen, chopped or leaf, unprepared (Includes foods for USDA's Food Distribution Program)",Vegetables and Vegetable Products,220.0,0.17845939351690485,False
-nutrition only,"Lentils, mature seeds, cooked, boiled, with salt",Legumes and Legume Products,175.4,0.1680027884280237,False
-nutrition only,"Pork, fresh, loin, tenderloin, separable lean only, raw",Pork Products,183.5,0.16695712791913558,False
-nutrition only,"Quail, meat only, raw",Poultry Products,149.3,0.16556291390728478,False
-+ familiarity,"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,97.6,0.7481700941094458,True
-+ familiarity,"Broccoli, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,140.0,0.6908330428720809,True
-+ familiarity,"Spinach, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,180.0,0.48187521784593934,True
-+ familiarity,"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.44684559079818753,True
-+ familiarity,"Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",Poultry Products,166.7,0.4459742070407808,True
-+ familiarity,"Chicken, roasting, light meat, meat only, raw",Poultry Products,159.5,0.4377831997211572,True
-+ familiarity,"Fish, tuna, light, canned in oil, drained solids",Finfish and Shellfish Products,101.0,0.43360055768560474,True
-+ familiarity,"Pork, fresh, leg (ham), whole, separable lean only, raw",Pork Products,147.1,0.41756709654932034,True
-+ familiarity,"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.39037992331822935,True
-+ familiarity,"Strawberries, raw",Fruits and Fruit Juices,140.6,0.37748344370860926,True
-+ familiarity,"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.2924363889857093,True
-+ familiarity,"Peppers, sweet, yellow, raw",Vegetables and Vegetable Products,119.0,0.240850470547229,True
-+ familiarity,"Chicken, liver, all classes, raw",Poultry Products,78.5,0.21680027884280237,False
-+ familiarity,"Potsticker or wonton, pork and vegetable, frozen, unprepared","Meals, Entrees, and Side Dishes",145.0,0.21645172533983967,True
+nutrition only,"Brussels sprouts, frozen, unprepared",Vegetables and Vegetable Products,189.5,0.4278494248867201,False
+nutrition only,Wheat germ,Unclassified,50.1,0.34489369118159635,False
+nutrition only,"Mustard spinach, (tendergreen), raw",Vegetables and Vegetable Products,150.0,0.3307772743116068,False
+nutrition only,"Emu, outside drum, raw",Poultry Products,194.2,0.2943534332520042,False
+nutrition only,"Chicken, liver, all classes, raw",Poultry Products,78.5,0.2600209132101778,False
+nutrition only,"Guavas, common, raw",Fruits and Fruit Juices,110.0,0.22080864412687348,False
+nutrition only,"Vegetable juice, BOLTHOUSE FARMS, DAILY GREENS",Vegetables and Vegetable Products,269.0,0.2148832345765075,False
+nutrition only,"Cowpeas, common (blackeyes, crowder, southern), mature seeds, cooked, boiled, without salt",Legumes and Legume Products,171.0,0.21104914604391775,False
+nutrition only,"Seeds, sisymbrium sp. seeds, whole, dried",Nut and Seed Products,51.2,0.1969327291739282,False
+nutrition only,"Cashews, salted",Nut and Seed Products,28.4,0.19501568490763332,False
+nutrition only,"Beverages, Orange juice drink",Beverages,249.0,0.1845590798187522,False
+nutrition only,"Spinach, frozen, chopped or leaf, unprepared (Includes foods for USDA's Food Distribution Program)",Vegetables and Vegetable Products,220.0,0.17950505402579295,False
+nutrition only,"Lentils, mature seeds, cooked, boiled, with salt",Legumes and Legume Products,175.4,0.1756709654932032,False
+nutrition only,"Pork, fresh, loin, tenderloin, separable lean only, raw",Pork Products,183.5,0.17323109097246428,False
+nutrition only,"Quail, meat only, raw",Poultry Products,149.3,0.17113976995468805,False
++ familiarity,"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,97.6,0.7521784593935169,True
++ familiarity,"Broccoli, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,140.0,0.6917044266294876,True
++ familiarity,"Spinach, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,180.0,0.4823980481003834,True
++ familiarity,"Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",Poultry Products,166.7,0.4491111885674451,True
++ familiarity,"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.4484140815615197,True
++ familiarity,"Chicken, roasting, light meat, meat only, raw",Poultry Products,159.5,0.4398745207389334,True
++ familiarity,"Fish, tuna, light, canned in oil, drained solids",Finfish and Shellfish Products,101.0,0.4363889857093064,True
++ familiarity,"Pork, fresh, leg (ham), whole, separable lean only, raw",Pork Products,147.1,0.4201812478215406,True
++ familiarity,"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.3963053328685953,True
++ familiarity,"Strawberries, raw",Fruits and Fruit Juices,140.6,0.3809689787382363,True
++ familiarity,"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.2971418612757058,True
++ familiarity,"Peppers, sweet, yellow, raw",Vegetables and Vegetable Products,119.0,0.24137330080167305,True
++ familiarity,"Chicken, liver, all classes, raw",Poultry Products,78.5,0.22046009062391078,False
++ familiarity,"Potsticker or wonton, pork and vegetable, frozen, unprepared","Meals, Entrees, and Side Dishes",145.0,0.2188915998605786,True
 + familiarity,"Peppers, sweet, red, raw",Vegetables and Vegetable Products,92.0,0.20285813872429417,True
 + CF,"Broccoli, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,140.0,0.7171488323457651,True
 + CF,"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,97.6,0.6697455559428372,True
 + CF,"Mangos, raw",Fruits and Fruit Juices,250.5,0.6516207737887766,True
-+ CF,"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.5852213314743813,True
-+ CF,"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.4850121993726037,True
++ CF,"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.5853956082258627,True
++ CF,"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.48518647612408505,True
 + CF,"Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",Poultry Products,166.7,0.46549320320669224,True
 + CF,"Kiwifruit, ZESPRI SunGold, raw",Fruits and Fruit Juices,81.0,0.45904496340188217,True
-+ CF,"Spinach, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,180.0,0.44545137678633673,True
++ CF,"Spinach, cooked, boiled, drained, without salt",Vegetables and Vegetable Products,180.0,0.44440571627744857,True
 + CF,"Chicken, roasting, light meat, meat only, raw",Poultry Products,159.5,0.4015336354130359,True
 + CF,"Pork, fresh, leg (ham), whole, separable lean only, raw",Pork Products,147.1,0.37608922969675845,True
-+ CF,"Tomato juice, canned, without salt added",Vegetables and Vegetable Products,182.0,0.3539560822586267,True
++ CF,"Tomato juice, canned, without salt added",Vegetables and Vegetable Products,182.0,0.353607528755664,True
 + CF,"Fish, tuna, light, canned in oil, drained solids",Finfish and Shellfish Products,101.0,0.33025444405716275,True
 + CF,"Fish, salmon, chum, raw",Finfish and Shellfish Products,141.5,0.31666085744161726,True
-+ CF,"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.2764029278494249,True
-+ CF,"Peppers, sweet, red, raw",Vegetables and Vegetable Products,92.0,0.1826420355524573,True
-final (default),"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,97.6,0.841233879400488,True
++ CF,"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.27657720460090623,True
++ CF,"Peppers, sweet, red, raw",Vegetables and Vegetable Products,92.0,0.18316486580690136,True
+final (default),"Fish, mackerel, Atlantic, raw",Finfish and Shellfish Products,97.6,0.8414081561519693,True
 final (default),"Spinach, raw",Vegetables and Vegetable Products,157.0,0.5475775531544091,True
 final (default),"Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",Poultry Products,166.7,0.5200418264203556,True
 final (default),"Fish, tuna, light, canned in oil, drained solids",Finfish and Shellfish Products,101.0,0.4904147786685256,True
-final (default),"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.48588358313001045,True
+final (default),"Oranges, raw, all commercial varieties",Fruits and Fruit Juices,155.5,0.48518647612408505,True
 final (default),"Chicken, roasting, light meat, meat only, raw",Poultry Products,159.5,0.48326943185779014,True
-final (default),"Pork, fresh, leg (ham), whole, separable lean only, raw",Pork Products,147.1,0.472812826768909,True
-final (default),"Strawberries, raw",Fruits and Fruit Juices,140.6,0.44754269780411293,True
-final (default),"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.4255838271174625,True
-final (default),"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.4095503659811781,True
-final (default),"Radishes, oriental, raw",Vegetables and Vegetable Products,227.0,0.3830602997560125,True
-final (default),"Peppers, hot chili, green, raw",Vegetables and Vegetable Products,60.0,0.37434646218194495,True
-final (default),"Potsticker or wonton, pork and vegetable, frozen, unprepared","Meals, Entrees, and Side Dishes",145.0,0.2718717323109097,True
-final (default),"Beef, loin, top loin, separable lean and fat, trimmed to 1/8"" fat, choice, raw",Beef Products,84.4,0.25026141512722205,True
-final (default),"Chicken, stewing, meat and skin, and giblets and neck, raw",Poultry Products,79.7,0.24869292436388984,True
+final (default),"Pork, fresh, leg (ham), whole, separable lean only, raw",Pork Products,147.1,0.4724642732659463,True
+final (default),"Strawberries, raw",Fruits and Fruit Juices,140.6,0.4477169745555943,True
+final (default),"Fish, halibut, Atlantic and Pacific, raw",Finfish and Shellfish Products,144.5,0.42506099686301846,True
+final (default),"Mung beans, mature seeds, sprouted, raw",Vegetables and Vegetable Products,222.0,0.40850470547229,True
+final (default),"Radishes, oriental, raw",Vegetables and Vegetable Products,227.0,0.38428023701638203,True
+final (default),"Peppers, hot chili, green, raw",Vegetables and Vegetable Products,60.0,0.3745207389334263,True
+final (default),"Potsticker or wonton, pork and vegetable, frozen, unprepared","Meals, Entrees, and Side Dishes",145.0,0.271523178807947,True
+final (default),"Beef, loin, top loin, separable lean and fat, trimmed to 1/8"" fat, choice, raw",Beef Products,84.4,0.25060996863018475,True
+final (default),"Chicken, stewing, meat and skin, and giblets and neck, raw",Poultry Products,79.7,0.24939003136981527,True
